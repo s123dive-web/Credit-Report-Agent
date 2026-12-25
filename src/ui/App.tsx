@@ -39,6 +39,12 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, { failed: 
               <button type="button" className="button primary" onClick={() => window.location.reload()}>
                 {t('app.reload')}
               </button>
+              {/* If the open report is what broke, a reload alone would break again. Saved cases are kept. */}
+              <button type="button" className="button plain" onClick={() => {
+                saveSession(null);
+                window.location.hash = '#/home';
+                window.location.reload();
+              }}>{t('app.crashStart')}</button>
             </section>
           );
         })}

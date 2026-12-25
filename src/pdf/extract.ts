@@ -2,7 +2,7 @@
 import { MAX_PDF_BYTES, MAX_PDF_PAGES } from '../config';
 import type { PageText } from './layout';
 
-export type ReadError = 'type' | 'size' | 'pages' | 'unreadable';
+export type ReadError = 'type' | 'size' | 'pages' | 'unreadable' | 'offline';
 export class PdfError extends Error {
   constructor(readonly reason: ReadError) {
     super(reason);

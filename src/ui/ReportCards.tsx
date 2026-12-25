@@ -6,7 +6,7 @@ import type { Account } from '../core/types';
 import { longDate, money } from '../i18n';
 import { useApp } from './app';
 import { BackLink } from './Home';
-import { fieldNames, Icon, openState, PaymentStrip, reasonFor, showValue, STATE_ICON, Term, termFor, Title } from './parts';
+import { fieldNames, Icon, openState, PaymentStrip, reasonFor, STATE_ICON, Term, termFor, Title, Value } from './parts';
 
 const ORDER: CardState[] = ['wrong', 'ask', 'unread', 'fine'];
 
@@ -99,7 +99,7 @@ function Card({ account: a, state, flags }: { account: Account; state: CardState
         <table className="evidence"><tbody>
           {FIELDS.map((f) => (
             <tr key={f}><th scope="row"><Term k={termFor(f, a)} /></th>
-              <td>{a.unread?.includes(f) ? t('card.unread') : showValue(t, lang, f, a[f])}</td></tr>
+              <td>{a.unread?.includes(f) ? t('card.unread') : <Value field={f} value={a[f]} />}</td></tr>
           ))}
         </tbody></table>
       </details>

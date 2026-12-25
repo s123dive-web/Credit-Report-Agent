@@ -106,7 +106,7 @@ function Draft({ view }: { view: FlagView }) {
       <p>{t(toLender ? 'letter.portalText' : 'letter.portalTextBureau')}</p>
       <dl className="pack">
         {pack.filter(([, v]) => v).map(([label, v], i) => (
-          <div key={i}><dt>{label}</dt><dd>{v}</dd><CopyButton text={v!} /></div>
+          <div key={i}><dt>{label}</dt><dd><span>{v}</span><CopyButton text={v!} /></dd></div>
         ))}
       </dl>
       <a className="button plain" href={BUREAU_PORTAL_URL} target="_blank" rel="noreferrer noopener">
@@ -181,7 +181,7 @@ function Draft({ view }: { view: FlagView }) {
             <label><span>{t('letter.sentOn')}</span>
               <input type="date" value={sentOn} max={iso(now)} onChange={(e) => setSentOn(e.target.value)} /></label>
             {error && <p className="error" role="alert">{error}</p>}
-            <button type="button" className="button primary" onClick={markSent}>{t('letter.sent')}</button>
+            <button type="button" className="button primary" data-testid="sent" onClick={markSent}>{t('letter.sent')}</button>
           </>
         )}
       </section>

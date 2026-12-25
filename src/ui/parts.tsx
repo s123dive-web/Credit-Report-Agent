@@ -43,7 +43,9 @@ export function Term({ k, children }: { k: TermKey; children?: ReactNode }) {
   const { label } = term(lang, k);
   return (
     <button type="button" className="term" onClick={() => explain(k)}
-      aria-label={t('app.meaning', { term: label })}>
+      aria-label={typeof children === 'string' && !t('app.meaning', { term: label }).includes(children)
+        // The spoken name must contain the words on screen, or voice control cannot find them.
+        ? `${children} ${t('app.meaning', { term: label })}` : t('app.meaning', { term: label })}>
       <span>{children ?? label}</span>
     </button>
   );
@@ -68,6 +70,21 @@ export function termFor(field: string, account?: Account): TermKey {
   const key = field.replace('personal.', '');
   return key in glossaryEn ? (key as TermKey) : 'member_name';
 }
+const MARK_TERMS = ['XXX', 'STD', 'SMA', 'SUB', 'DBT', 'LSS'] as const;
+/** The glossary entry for a value that is itself a report term, such as SUB or Settled. */
+export function valueTerm(value: unknown): TermKey | null {
+  if (typeof value !== 'string') return null;
+  const mark = MARK_TERMS.find((m) => m === value.trim().toUpperCase());
+  if (mark) return mark;
+  return /settled/i.test(value) ? 'settled' : /writ(e|ten)[\s-]*off/i.test(value) ? 'written_off' : null;
+}
+/** A value as shown to the borrower. Report terms can be tapped for their meaning. */
+export function Value({ field, value }: { field: string; value: unknown }) {
+  const { t, lang } = useApp();
+  const k = field.startsWith('payment_history') || field === 'credit_facility_status' ? valueTerm(value) : null;
+  const text = showValue(t, lang, field, value);
+  return k ? <Term k={k}>{text}</Term> : text;
+}
 export const fieldNames = (lang: Lang, fields: string[]): string =>
   [...new Set(fields.map((f) => term(lang, termFor(f)).label))].join(', ');
 
@@ -88,7 +105,7 @@ export function EvidenceTable({ evidence, accounts }: { evidence: Evidence[]; ac
         {fields.map((field) => {
           const cells = refs.map((ref) => {
             const e = evidence.find((x) => x.account === ref && x.field === field);
-            return <td key={ref ?? 'p'}>{e ? showValue(t, lang, field, e.value) : ''}</td>;
+            return <td key={ref ?? 'p'}>{e ? <Value field={field} value={e.value} /> : ''}</td>;
           });
           // Two entries need the full width for their values, so the label gets its own row.
           return refs.length > 1 ? (
@@ -115,7 +132,9 @@ export function PaymentStrip({ account }: { account: Account }) {
   const marks = months.map((m) => account.payment_history[m] ?? null);
   const late = marks.filter((m) => m !== null && isLate(m)).length;
   const none = marks.filter((m) => m === null || m === 'XXX').length;
+  const terms = [...new Set(marks.flatMap((m) => valueTerm(m) ?? []))];
   return (
+    <>
     <div className="strip12" role="img" aria-label={t('strip12.label', { late, none, ok: 12 - late - none })}>
       {months.map((m, i) => {
         const mark = marks[i] ?? null;
@@ -128,6 +147,8 @@ export function PaymentStrip({ account }: { account: Account }) {
         );
       })}
     </div>
+    {terms.length > 0 && <p className="marks">{t('strip12.marks')} {terms.map((k) => <Term key={k} k={k} />)}</p>}
+    </>
   );
 }
 

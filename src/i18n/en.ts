@@ -16,6 +16,7 @@ export const en = {
   'app.crashTitle': 'Something went wrong, your tracker is safe',
   'app.crashBody': 'Reload the page to carry on.',
   'app.reload': 'Reload',
+  'app.crashStart': 'Go to Home and start this report again',
   'app.notSaved': 'This browser is not saving data, so your tracker will be lost when you close the page. The app still works. Export the tracker before you leave.',
   'app.damaged': 'Your saved tracker could not be read. Download what is there, then start again with an empty tracker.',
   'app.damagedDownload': 'Download saved text',
@@ -112,6 +113,7 @@ export const en = {
   'upload.err.unreadable': 'This PDF is damaged and could not be opened. Download it again from CIBIL and choose the new copy.',
   'upload.err.notReport': 'This does not look like a credit report. Choose the CIBIL report PDF, or try a sample report.',
   'upload.err.otherBureau': 'This looks like a report from {bureau}. Only CIBIL reports are supported for now. Choose a CIBIL report, or try a sample report.',
+  'upload.err.offline': 'I could not download the PDF reader. Check your connection, reload this page and choose the file again.',
   'upload.err.unknown': 'Something stopped me reading this file. Try once more, or try a sample report.',
   'upload.aiSome': 'The smart reading missed some entries, so I used my built-in rules for those.',
   'upload.aiDown': 'The smart reading is unavailable right now, so I used my built-in rules.',
@@ -177,6 +179,7 @@ export const en = {
   'strip12.label': 'Last 12 months: {late} late, {ok} on time, {none} not reported',
   'strip12.title': 'Last 12 months',
   'strip12.none': 'No payment history',
+  'strip12.marks': 'Marks in these months:',
 
   'reason.balance_after_closure': 'Closed on {closed}, but still shows an amount owed.',
   'reason.late_mark_after_closure': 'Closed on {closed}, but marked late in {months}.',

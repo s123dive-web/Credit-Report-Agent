@@ -210,18 +210,16 @@ function Details({ submit }: { submit: Submit }) {
             <div key={k} className={editing && on ? 'picked' : ''}>
               <dt><Term k={k} /></dt>
               {reported[k].map((v) => <dd key={v}>{v}</dd>)}
-              {editing && (
+              {editing && <dd className="edit">
                 <button type="button" className="button plain" aria-pressed={on} onClick={() => {
                   setError(null);
                   setDraft(on ? omit(draft, k) : { ...draft, [k]: '' });
                 }}>{t('q.detailsWrong')}{on && <Icon name="check" />}</button>
-              )}
-              {editing && on && (
-                <label><span>{t('q.detailsShould', { field: term(lang, k).label })}</span>
+                {on && <label><span>{t('q.detailsShould', { field: term(lang, k).label })}</span>
                   <input value={draft[k]} autoComplete="off" inputMode={k === 'date_of_birth' ? 'numeric' : undefined}
                     placeholder={k === 'date_of_birth' ? 'DD/MM/YYYY' : undefined}
-                    onChange={(e) => setDraft({ ...draft, [k]: e.target.value })} /></label>
-              )}
+                    onChange={(e) => setDraft({ ...draft, [k]: e.target.value })} /></label>}
+              </dd>}
             </div>
           );
         })}

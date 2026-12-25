@@ -18,11 +18,30 @@ type Step =
 
 const AT_A_TIME = 3;
 
+/** pdf.js is large, so it is only downloaded on this screen, and it starts while the borrower picks a file. */
+let reader: Promise<typeof import('pdfjs-dist')> | null = null;
+function loadReader() {
+  reader ??= Promise.all([
+    import('pdfjs-dist/legacy/build/pdf.mjs'),
+    import('pdfjs-dist/legacy/build/pdf.worker.min.mjs?url'),
+  ]).then(async ([pdfjs, worker]) => {
+    // Fetching the worker file now leaves it in the browser's cache for when it is started.
+    await fetch(worker.default);
+    pdfjs.GlobalWorkerOptions.workerSrc = worker.default;
+    return pdfjs as unknown as typeof import('pdfjs-dist');
+  });
+  reader.catch(() => { reader = null; });
+  return reader;
+}
+
 export function Upload() {
   const { t, go, saved, startSession, update } = useApp();
   const [step, setStep] = useState<Step>({ name: 'choose' });
   const stop = useRef<AbortController | null>(null);
-  useEffect(() => () => stop.current?.abort(), []);
+  useEffect(() => {
+    loadReader().catch(() => { /* tried again, and reported, when a file is chosen */ });
+    return () => stop.current?.abort();
+  }, []);
 
   const start = async (file: File) => {
     // A second tap while a report is being read must not start a second read.
@@ -31,13 +50,9 @@ export function Upload() {
     stop.current = all;
     setStep({ name: 'reading', page: 0, of: 0 });
     try {
-      // pdf.js is only downloaded when a report is uploaded.
-      const [pdfjs, worker] = await Promise.all([
-        import('pdfjs-dist/legacy/build/pdf.mjs'),
-        import('pdfjs-dist/legacy/build/pdf.worker.min.mjs?url'),
-      ]);
-      pdfjs.GlobalWorkerOptions.workerSrc = worker.default;
-      const pages = await readPdf(file, pdfjs as unknown as typeof import('pdfjs-dist'), {
+      const pdfjs = await loadReader().catch(() => { throw new PdfError('offline'); });
+      all.signal.throwIfAborted();
+      const pages = await readPdf(file, pdfjs, {
         signal: all.signal,
         onPage: (page, of) => setStep({ name: 'reading', page, of }),
         askPassword: (wrong) => new Promise((resolve) => setStep({
