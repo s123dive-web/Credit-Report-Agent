@@ -26,6 +26,7 @@ A borrower in India uploads a CIBIL report PDF. The app reads it, checks every e
 - AI is called only from the backend, with masked text, one account per call, never the personal, contact or employment sections. It may fill unread fields, raise `ask` items and word letters. It can never mark an entry wrong or remove a flag.
 - `null` means the report shows a dash. A field the reader could not read is listed in `account.unread`; a check that needs it is skipped and reported, never guessed.
 - Storage is the browser only. Cases in localStorage, a report in progress in sessionStorage, the token map in memory.
+- `api/` and the `src/core/` files it imports run unbundled on the server: relative imports there end in `.js`.
 - TypeScript is held below 6.1 because typescript-eslint requires it.
 
 Design choices made where the brief left room:
@@ -39,19 +40,22 @@ Design choices made where the brief left room:
 
 ```
 sample-data/        five made-up reports, answer key, generator (do not edit)
-src/config.ts       product name, limits
-src/core/           types, dates, clock, routes, engine, mask (no React, no network)
-src/ui/             screens and components            (phase 2)
-src/pdf/            positional reading, label parser  (phase 3)
-src/i18n/           one strings and glossary file per language (phases 2 and 4)
-api/                three fixed tasks and the provider adapter (phase 3)
-tests/unit, tests/answer-key, tests/browser
-scripts/            secret scan; sample letters, live check (later phases)
-docs/screens/       360 px screenshots                (phase 2 on)
+src/config.ts       product name, limits, bureau contacts
+src/core/           types, dates, clock, routes, engine, mask, letters, AI rechecks (no React, no network)
+src/pdf/            positional reading and the label parser
+src/ai/             the browser's calls to our own backend
+src/ui/             screens and components
+src/store/          localStorage and sessionStorage
+src/i18n/           strings and glossary, one file per language
+src/data/           sample mode; AI wording for sample letters once the owner has run the script
+api/                three fixed tasks; api/_lib holds prompts, checks, limits and the provider adapter
+tests/              unit, answer-key, browser; live needs the owner's key
+scripts/            secret scan, sample letters
+docs/               screenshots, demo script
 ```
 
 Data schema: `src/core/types.ts`. API (all POST, JSON, same origin): `/api/read-repair`, `/api/review`, `/api/write-letter`.
-Screens: Home, Sample picker, Read check, Report cards, Questions, Result, Letter and Send, Tracker, plus the Agent strip on every screen once a report is loaded.
+Screens: Home, Sample picker, Upload, Read check, Report cards, Questions, Result, Letter and Send, Tracker, plus the Agent strip on every screen once a report is loaded.
 
 ## Legal facts
 
@@ -68,26 +72,28 @@ Every screen with a draft shows: "This tool drafts documents for you to review a
 
 ## Requirements checklist and trace
 
-Status: `core` means the logic is built and tested but not yet wired to a screen.
+Status `done` means the named tests passed in `npm run verify`. Browser tests are in `tests/browser/`, by number or title; unit tests in `tests/unit/`.
 
-| Item | Phase | Proof | Status |
-|---|---|---|---|
-| M1 Mask before anything leaves the device | 1, 3 | `tests/unit/mask.test.ts`; browser test 9 (request bodies) | core |
-| M2 Every flag tied to the report | 1 | `engine.test.ts` "rejects a flag with no source"; answer-key test | core |
-| M3 Rules recheck the AI | 3 | unit: AI value absent from source is dropped; disagreement shows "Please check this" | open |
-| M4 Nothing disputed without a yes | 2 | unit: case state machine; browser test 1 | open |
-| M5 Letters say only what was confirmed | 2, 3 | unit: letter facts are a subset of fields and answers | open |
-| M6 No disputing true entries | 2 | unit: a confirmed-correct item yields no letter | open |
-| M7 Bad uploads handled kindly | 3 | browser test 5; unit per message | open |
-| M8 Backend cannot be abused | 3 | API tests: origin, method, size, caps, fixed tasks, kill switch | open |
-| M9 Report text is data | 3 | injection test | open |
-| M10 Nothing sent without a tap | 2 | browser test 1: no request or mail link before the tap | open |
-| M11 No secret in repo, client or logs | 1, 3 | `npm run scan:secrets`; API log test | repo and client done |
-| M12 Never a blank screen | 2, 3 | browser tests 4 and 8; error boundary test | open |
-| M13 Never trapped, no repeated work | 2 | browser test 7; unit: change of answer | open |
-| M14 Only verified legal statements | 2, 4 | test: legal strings come from one reviewed list | open |
-| M15 Verdict first | 2 | browser tests 1 and 2 | open |
-| M16 Tap to explain, both languages | 4 | test: every term has an entry in both files; browser test 6 | open |
-| M17 CIBIL only, and says so | 2, 3 | browser: Home text; unit: another bureau's text is declined | open |
+| Item | Proof | Status |
+|---|---|---|
+| M1 Mask before anything leaves the device | `mask.test.ts`; `ai-client.test.ts` "holds nothing personal"; browser 9 | done |
+| M2 Every flag tied to the report | `engine.test.ts` "rejects a flag with no source"; answer-key test | done |
+| M3 Rules recheck the AI | `api.test.ts` "what each task keeps"; `ai-client.test.ts` "repairing a field", "the review can only ask" | done |
+| M4 Nothing disputed without a yes | `flow-letters.test.ts`; browser 1 | done |
+| M5 Letters say only what was confirmed | `flow-letters.test.ts`; `api.test.ts` "refuses invented facts, law, blame and proof" | done |
+| M6 No disputing true entries | `flow-letters.test.ts` "closes a confirmed-correct entry" | done |
+| M7 Bad uploads handled kindly | `pdf.test.ts`; browser 5, "a locked PDF", 2 (sample 5) | done |
+| M8 Backend cannot be abused | `api.test.ts` "the backend cannot be abused", "daily limits" | done |
+| M9 Report text is data | `pdf.test.ts` "is not steered by text written for an AI"; `api.test.ts` "sends the prompt from the server" | done |
+| M10 Nothing sent without a tap | browser 1; the `watch` fixture fails any test that leaves the site | done |
+| M11 No secret in repo, client or logs | `npm run scan:secrets`; `api.test.ts` "logs codes and counts only" | done |
+| M12 Never a blank screen | browser 4, 8, "a crash shows a plain screen", "the page says it is loading" | done |
+| M13 Never trapped, no repeated work | browser 7, "a slow AI service"; `recovery.spec.ts` | done |
+| M14 Only verified legal statements | `strings.test.ts` reviewed list | done |
+| M15 Verdict first | browser 1, 2 | done |
+| M16 Tap to explain, both languages | `strings.test.ts`; browser "M16" | done |
+| M17 CIBIL only, and says so | browser 1, 5; `pdf.test.ts` | done |
 
-Every item has a phase and a planned test. M18 to M20 are version 2.
+The live AI path and the deployed link are not verified: only the owner can run them.
+
+M18 to M20 are version 2.
