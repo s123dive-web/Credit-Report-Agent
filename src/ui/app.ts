@@ -16,6 +16,8 @@ export interface Session extends Progress {
   /** Wording from the AI, or 'failed' when the template has to do. */
   wording: Record<string, Wording | 'failed'>;
   aiDown: boolean;
+  /** Not one AI call worked, or the borrower skipped it: letters use the template without asking. */
+  aiOff: boolean;
   /** How many fields the AI filled. */
   repaired: number;
   /** Fields filled by the AI, per account. */
@@ -60,7 +62,7 @@ export function omit<T extends object, K extends keyof T>(from: T, key: K): Omit
 export const newSession = (part: Pick<Session, 'report' | 'sample' | 'input'>): Session => ({
   run: part.sample ? `s${part.sample}` : crypto.randomUUID(),
   answers: {}, months: {}, aiNotes: {}, readConfirmed: false, drafts: {}, wording: {},
-  aiDown: false, repaired: 0, repairedFields: {}, ...part,
+  aiDown: false, aiOff: false, repaired: 0, repairedFields: {}, ...part,
 });
 
 export function readRoute(hash: string): Route | null {

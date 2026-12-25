@@ -1,0 +1,5 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": { "module": "NodeNext", "moduleResolution": "NodeNext", "types": ["node"], "lib": ["ES2024"], "noEmit": false, "allowImportingTsExtensions": false, "outDir": "node_modules/.cache/api", "rootDir": "." },
+  "include": ["api"]
+}

@@ -113,6 +113,7 @@ export const en = {
   'upload.err.notReport': 'This does not look like a credit report. Choose the CIBIL report PDF, or try a sample report.',
   'upload.err.otherBureau': 'This looks like a report from {bureau}. Only CIBIL reports are supported for now. Choose a CIBIL report, or try a sample report.',
   'upload.err.unknown': 'Something stopped me reading this file. Try once more, or try a sample report.',
+  'upload.aiSome': 'The smart reading missed some entries, so I used my built-in rules for those.',
   'upload.aiDown': 'The smart reading is unavailable right now, so I used my built-in rules.',
 
   'check.title': 'I found {loans} and {cards}. Does that look right?',
@@ -201,7 +202,6 @@ export const en = {
   'tracker.fixedOn': 'Date it was fixed',
   'tracker.fixedBad': 'Choose a date between the day you sent it and today.',
   'tracker.save': 'Close this case',
-  'upload.soon': 'Uploading is being added. For now, try a sample report.',
 
   'q.progress': 'Question {n} of {of}',
   'q.left': '{n} left after this',

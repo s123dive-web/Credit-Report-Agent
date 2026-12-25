@@ -17,7 +17,7 @@ export function ReadCheck() {
     <>
       <BackLink onBack={() => go({ name: session!.sample === null ? 'upload' : 'samples' })} />
       <Title>{accounts.length ? t('check.title', countEntries(t, accounts)) : t('check.none')}</Title>
-      {session!.aiDown && <p className="notice" role="status">{t('upload.aiDown')}</p>}
+      {session!.aiDown && <p className="notice" role="status">{t(session!.aiOff ? 'upload.aiDown' : 'upload.aiSome')}</p>}
       <p>{t('check.lead')}</p>
       <ul className="cards">
         {accounts.map((a) => <li key={a.ref}><Entry account={a} /></li>)}
@@ -71,6 +71,8 @@ function Entry({ account: a }: { account: Account }) {
       report: { ...s.report, accounts: s.report.accounts.map((x) => (x.ref === a.ref ? next : x)) },
       repairedFields: { ...s.repairedFields, [a.ref]: [] },
       drafts: {}, wording: {},
+      // The AI looked at the entry as it was before this correction.
+      aiNotes: { ...s.aiNotes, [a.ref]: [] },
     }));
     setError(null);
     setOpen(false);

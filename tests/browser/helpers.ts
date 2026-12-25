@@ -1,9 +1,15 @@
 import { expect, test as base, type Page } from '@playwright/test';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
+import type { Report } from '../../src/core/types';
 import type { KeyReport } from '../samples';
 
 // Playwright runs these files in Node, where a JSON import needs an attribute the bundler rejects.
 const answerKey = JSON.parse(readFileSync('sample-data/answer-key.json', 'utf8')) as { reports: KeyReport[] };
+
+/** The path of one sample file. */
+export const file = (id: number, type: 'pdf' | 'json') => `sample-data/${readdirSync('sample-data')
+  .find((f) => f.startsWith(`sample-credit-report-${id}-`) && f.endsWith(`.${type}`))!}`;
+export const sample = (id: number) => JSON.parse(readFileSync(file(id, 'json'), 'utf8')) as Report;
 
 /** Every test also fails on a page error, a console error, or a request that leaves the site. */
 export const test = base.extend<{ watch: void }>({
@@ -20,7 +26,7 @@ export const test = base.extend<{ watch: void }>({
     expect(problems).toEqual([]);
   }, { auto: true }],
 });
-export { expect };
+export { expect, type Page };
 
 export async function fits(page: Page) {
   const width = page.viewportSize()!.width;
@@ -60,3 +66,39 @@ export const results = async (page: Page) => (await page.locator('[data-testid^=
   (els) => els.map((e) => e.getAttribute('data-testid')!.slice(7)))).sort();
 export const expected = (id: number) =>
   keyFor(id).expected_flags.map((f) => `${f.account ?? 'details'}:${f.error_type}`).sort();
+
+/** Answers an uploaded report as its borrower would, from the answer key: there are no hints here. */
+export async function answerFromKey(page: Page, id: number) {
+  const key = keyFor(id);
+  await page.getByRole('button', { name: 'Yes, that looks right' }).click();
+  await page.getByRole('button', { name: /^Answer \d+ question/ }).click();
+  for (let i = 0; i < 20 && !page.url().includes('#/result'); i++) {
+    const url = page.url();
+    await expect(page.locator('.demo')).toHaveCount(0);
+    if (url.endsWith('/details')) {
+      const right = key.borrower_entered_details;
+      if (!right) await page.getByRole('button', { name: 'Yes, all correct' }).click();
+      else {
+        await page.getByRole('button', { name: 'Something is wrong' }).click();
+        for (const [n, value] of [right.name, right.date_of_birth, right.address].entries()) {
+          await page.locator('.details > div').nth(n).getByRole('button', { name: 'Something is wrong' }).click();
+          await page.locator('.details > div').nth(n).locator('input').fill(value);
+        }
+        await page.getByRole('button', { name: 'Next' }).click();
+      }
+    } else if (url.endsWith('/yours')) {
+      for (const f of key.expected_flags.filter((x) => x.error_type === 'not_your_loan')) {
+        const n = sample(id).accounts.findIndex((a) => a.ref === f.account);
+        await page.locator('.choices button').nth(n).click();
+      }
+      await page.locator('.dock .primary').click();
+    } else {
+      const no = /wrong_overdue_mark|enquiry/.test(url);
+      await page.locator('.dock .answer').nth(no ? 1 : 0).click();
+    }
+    await expect(page).not.toHaveURL(url);
+  }
+}
+/** The parser numbers entries A1, A2…; the answer key uses the sample's own letters. */
+export const asKey = (id: number, list: string[]) => list.map((x) =>
+  x.replace(/^A(\d+)/, (_, n: string) => sample(id).accounts[Number(n) - 1]!.ref)).sort();

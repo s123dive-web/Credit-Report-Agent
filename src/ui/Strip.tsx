@@ -44,7 +44,7 @@ function logFor(step: Step, app: AppState): string[] {
         t('log.found', countEntries(t, report.accounts)),
         ...(session.repaired ? [t('log.repaired', { n: session.repaired })] : []),
         ...(unread ? [t('log.unread', { n: unread })] : []),
-        ...(session.aiDown ? [t('log.aiDown')] : []),
+        ...(session.aiDown ? [t(session.aiOff ? 'log.aiDown' : 'upload.aiSome')] : []),
       ];
     case 'checking': {
       if (!session.readConfirmed) return [];

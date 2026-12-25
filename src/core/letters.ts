@@ -67,6 +67,14 @@ export function letterEvidence(c: LetterContext): Evidence[] {
 const accountOf = (c: LetterContext): Account | undefined =>
   c.report.accounts.find((a) => a.ref === c.flag.account);
 
+/** Enquiries tied to an account that is not the borrower's are part of the same letter. */
+export function enquirySentence(c: LetterContext): string {
+  const linked = c.enquiries.filter((q) => q.linkedAccount === c.flag.account)
+    .map((q) => `an enquiry by ${q.enquiry.member_name} dated ${q.enquiry.date}`);
+  return c.flag.error_type === 'not_your_loan' && linked.length
+    ? `My report also shows ${list(linked)}, which I do not recognise either.` : '';
+}
+
 /** The built-in wording. Used in sample mode, and whenever the AI's wording is missing or fails a check. */
 export function templateWording(c: LetterContext): Wording {
   const a = accountOf(c);
@@ -116,10 +124,9 @@ export function templateWording(c: LetterContext): Wording {
         ask: 'Please check your records and remove this status, so that the entry shows the account was repaid in full.',
       };
     case 'not_your_loan': {
-      const linked = c.enquiries.filter((q) => q.linkedAccount === c.flag.account)
-        .map((q) => `an enquiry by ${q.enquiry.member_name} dated ${q.enquiry.date}`);
+      const linked = enquirySentence(c);
       return {
-        what: `This account is not mine. I did not take this ${kind}.${linked.length ? ` My report also shows ${list(linked)}, which I do not recognise either.` : ''}`,
+        what: `This account is not mine. I did not take this ${kind}.${linked && ` ${linked}`}`,
         ask: 'Please check your records for how this account came to be reported against my name, and have it removed from my credit report.',
       };
     }
