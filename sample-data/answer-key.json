@@ -1,0 +1,199 @@
+{
+  "note": "Answer key for the five made-up sample reports. 'auto' flags need no question; 'ask' flags need the borrower's answer, given here as demo_answer. Routes are a design choice for the demo, not legal advice.",
+  "demo_date": "26/12/2026",
+  "report_age_limit_days": 60,
+  "reports": [
+    {
+      "report": 1,
+      "title": "Closed loans still shown as open",
+      "report_date": "18/12/2026",
+      "expected_flags": [
+        {
+          "account": "A1",
+          "error_type": "balance_after_closure",
+          "detection": "auto",
+          "why": "Date Closed is 14/03/2026, the date of the last payment, yet Current Balance still shows 38,400 and nothing has been reported since March.",
+          "route": "lender",
+          "lender": "KONKAN FINANCE LTD"
+        },
+        {
+          "account": "A4",
+          "error_type": "closed_still_open",
+          "detection": "ask",
+          "question": "Did you close this consumer loan?",
+          "demo_answer": "Yes, in August 2026.",
+          "why": "Current Balance 0, last payment 02/08/2026, not reported since 31/08/2026, but Date Closed is empty, so it still counts as an open loan.",
+          "route": "lender",
+          "lender": "MALWA SMALL FIN BANK"
+        }
+      ],
+      "not_errors": [
+        {
+          "account": "A2",
+          "note": "Credit card with zero balance and no Date Closed, reported last month. Still open. Must NOT be flagged and needs no question."
+        },
+        {
+          "account": "A3",
+          "note": "Clean housing loan."
+        }
+      ],
+      "report_fresh_enough": true
+    },
+    {
+      "report": 2,
+      "title": "Wrong late marks and a wrong Settled status",
+      "report_date": "16/12/2026",
+      "expected_flags": [
+        {
+          "account": "B1",
+          "error_type": "late_mark_after_closure",
+          "detection": "auto",
+          "why": "Date Closed is 20/03/2026 with zero balance, yet June 2026 shows 060.",
+          "route": "lender",
+          "lender": "COROMANDEL AUTO FIN"
+        },
+        {
+          "account": "B2",
+          "error_type": "wrong_overdue_mark",
+          "detection": "ask",
+          "question": "The report says you paid 30 days late in March 2026. Did you?",
+          "demo_answer": "No, the EMI was paid on time.",
+          "why": "March 2026 shows 030; the borrower says it was paid on time.",
+          "route": "lender",
+          "lender": "SAHYADRI BANK"
+        },
+        {
+          "account": "B3",
+          "error_type": "wrong_status",
+          "detection": "ask",
+          "question": "This loan is marked Settled. Did you repay it in full?",
+          "demo_answer": "Yes, in full, and I have a no-dues letter.",
+          "why": "Credit Facility Status is Settled; the borrower says it was repaid in full, so the field should be empty.",
+          "route": "lender",
+          "lender": "KONKAN FINANCE LTD"
+        }
+      ],
+      "not_errors": [
+        {
+          "account": "B4",
+          "note": "Clean credit card with a running balance."
+        }
+      ],
+      "report_fresh_enough": true
+    },
+    {
+      "report": 3,
+      "title": "Duplicate entry and a loan that is not the borrower's",
+      "report_date": "20/12/2026",
+      "expected_flags": [
+        {
+          "account": "C2",
+          "error_type": "duplicate_entry",
+          "detection": "auto",
+          "why": "Same lender, type, opening date, amounts, EMI and history as C1; the account number differs only by the suffix -01.",
+          "route": "lender, with a copy to the bureau",
+          "lender": "SAHYADRI BANK"
+        },
+        {
+          "account": "C3",
+          "error_type": "not_your_loan",
+          "detection": "ask",
+          "question": "Is this gold loan from Vindhya Gold Fin, Indore yours?",
+          "demo_answer": "No, I never took it.",
+          "why": "The borrower does not recognise the account.",
+          "route": "lender and bureau",
+          "lender": "VINDHYA GOLD FIN INDORE"
+        }
+      ],
+      "enquiries_to_ask_about": [
+        {
+          "date": "02/09/2026",
+          "member_name": "VINDHYA GOLD FIN INDORE",
+          "note": "Linked to C3; the borrower says it is not theirs."
+        },
+        {
+          "date": "18/11/2026",
+          "member_name": "TAPTI FINCORP",
+          "note": "Ask with care: many unrecalled enquiries are forgotten applications. Demo answer: not recalled."
+        }
+      ],
+      "not_errors": [
+        {
+          "account": "C1",
+          "note": "The genuine personal loan."
+        },
+        {
+          "account": "C4",
+          "note": "Clean credit card."
+        }
+      ],
+      "report_fresh_enough": true
+    },
+    {
+      "report": 4,
+      "title": "Wrong personal details, impossible dates and a late update",
+      "report_date": "12/12/2026",
+      "borrower_entered_details": {
+        "name": "Farah N Shaikh",
+        "date_of_birth": "14/08/1989",
+        "address": "Flat 5, Sample Heights, Test Road, Mumbai 400000"
+      },
+      "expected_flags": [
+        {
+          "account": null,
+          "error_type": "wrong_personal_details",
+          "detection": "auto",
+          "why": "Name reads FARAH N SHAIK and year of birth 1990; the borrower entered Farah N Shaikh and 1989. The only address is one reported in 2021.",
+          "route": "bureau"
+        },
+        {
+          "account": "D1",
+          "error_type": "closing_date_before_opening_date",
+          "detection": "auto",
+          "why": "Date Opened is 09/11/2023 but Date Closed is 03/01/2023. The last payment was 03/01/2026, so the year looks mistyped.",
+          "route": "lender",
+          "lender": "COROMANDEL AUTO FIN"
+        },
+        {
+          "account": "D2",
+          "error_type": "late_update_after_repayment",
+          "detection": "ask",
+          "question": "Did you repay this personal loan in full on 28 October 2026?",
+          "demo_answer": "Yes, I paid the full closing amount that day.",
+          "why": "Last payment 28/10/2026, yet a balance and overdue of 18,500 and late marks for November and December 2026 are shown, and Date Closed is empty.",
+          "route": "lender",
+          "lender": "MALWA SMALL FIN BANK"
+        }
+      ],
+      "not_errors": [
+        {
+          "account": "D3",
+          "note": "Clean credit card."
+        }
+      ],
+      "report_fresh_enough": true
+    },
+    {
+      "report": 5,
+      "title": "Clean report that is too old to dispute from",
+      "report_date": "10/09/2026",
+      "expected_flags": [],
+      "not_errors": [
+        {
+          "account": "E1",
+          "note": "Clean housing loan."
+        },
+        {
+          "account": "E2",
+          "note": "Credit card with zero balance and no Date Closed, still being reported. Must NOT be flagged and needs no question."
+        },
+        {
+          "account": "E3",
+          "note": "Education loan closed properly: Date Closed set, zero balance, no marks after closure."
+        }
+      ],
+      "report_fresh_enough": false,
+      "stale_note": "Report date is 10/09/2026. Against a demo date of 26/12/2026 it is 107 days old, past the 60-day limit of the bureau's dispute portal. The agent should say the report looks clean and ask for a fresh one."
+    }
+  ]
+}
