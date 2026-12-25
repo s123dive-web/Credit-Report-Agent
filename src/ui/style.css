@@ -75,8 +75,8 @@ button { cursor: pointer; }
 .back { justify-self: start; margin-bottom: calc(-1 * var(--s3)); display: inline-flex; align-items: center; gap: var(--s1); padding-inline-start: 0; }
 a { color: var(--teal-dark); }
 .screen p > a { display: inline-block; padding: var(--s3) 0; }
-label { display: grid; gap: var(--s1); font-weight: 600; }
-input, textarea { width: 100%; min-height: var(--tap); padding: var(--s2) var(--s3); border: 1.5px solid #75869a; border-radius: 0.5rem; background: #fff; font-weight: 400; }
+label { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s1); font-weight: 600; }
+input, textarea { width: 100%; min-width: 0; min-height: var(--tap); padding: var(--s2) var(--s3); border: 1.5px solid #75869a; border-radius: 0.5rem; background: #fff; font-weight: 400; }
 textarea { line-height: 1.55; resize: vertical; }
 summary { min-height: var(--tap); display: flex; align-items: center; gap: var(--s2); cursor: pointer; color: var(--teal-dark); font-weight: 600; }
 summary::before { content: ''; width: 0.5rem; height: 0.5rem; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(-45deg); margin-inline: var(--s1); }

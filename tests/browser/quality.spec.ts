@@ -57,7 +57,10 @@ for (const lang of ['en', 'hi'] as const) {
 }
 
 test('text at twice the size still fits a 360 px screen', async ({ page }) => {
-  await page.addInitScript(() => document.addEventListener('DOMContentLoaded', () => { document.documentElement.style.fontSize = '200%'; }));
+  await page.addInitScript(() => document.addEventListener('DOMContentLoaded', () => { document.documentElement.style.fontSize = '200%';
+    // Phones differ in how wide their system font is, so this uses a wide one where it is installed.
+    document.body.style.fontFamily = 'Verdana, "DejaVu Sans", sans-serif';
+  }));
   await tour(page, async (where) => {
     const wide = await page.evaluate(() => [...document.querySelectorAll('body *')].filter((e) =>
       e.getBoundingClientRect().right > innerWidth + 1 && !e.closest('.strip12') && getComputedStyle(e).position !== 'absolute')
