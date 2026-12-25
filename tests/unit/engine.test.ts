@@ -35,7 +35,7 @@ describe('open accounts', () => {
     expect(types({ date_of_last_payment: '28/10/2026', payment_history: history({ '2026-11': '030' }) })).toEqual(['late_update_after_repayment']));
   it('is an overdue mark when there is no last payment date to compare with', () =>
     expect(types({ date_of_last_payment: null, payment_history: history({ '2026-11': '030' }) })).toEqual(['wrong_overdue_mark']));
-  it.each(['Settled', 'SETTLED', 'Written-off', 'Written Off'])('asks about status %s', (s) =>
+  it.each(['Settled', 'SETTLED', 'Written-off', 'Written Off', 'Post Write-off Settled', 'Written-off and Account Sold'])('asks about status %s', (s) =>
     expect(types({ credit_facility_status: s })).toEqual(['wrong_status']));
 });
 

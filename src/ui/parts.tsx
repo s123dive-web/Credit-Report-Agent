@@ -1,0 +1,207 @@
+// Small shared pieces.
+import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
+import { addMonths, monthOf, parseDate } from '../core/dates';
+import { lateMonths, type CardState } from '../core/flow';
+import type { Account, AccountField, Evidence, Flag } from '../core/types';
+import { longDate, money, monthInitial, monthLabel, term, type Lang, type T } from '../i18n';
+import { glossaryEn, type TermKey } from '../i18n/glossary.en';
+import { useApp } from './app';
+
+const PATHS = {
+  check: 'M5 12.5l4.5 4.5L19 7.5',
+  cross: 'M6.5 6.5l11 11M17.5 6.5l-11 11',
+  ask: 'M8.5 9a3.5 3.5 0 1 1 5 3.2c-1 .5-1.5 1.1-1.5 2.3M12 18h.01',
+  partial: 'M6 12h12',
+  back: 'M14.5 5.5L8 12l6.5 6.5',
+  next: 'M9.5 5.5L16 12l-6.5 6.5',
+  out: 'M9 6h9v9M18 6L7 17',
+} as const;
+export function Icon({ name }: { name: keyof typeof PATHS }) {
+  return (
+    <svg className="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <path d={PATHS[name]} />
+    </svg>
+  );
+}
+export const STATE_ICON: Record<CardState, keyof typeof PATHS> = {
+  fine: 'check', wrong: 'cross', ask: 'ask', unread: 'partial',
+};
+
+/** The heading of a screen. Takes focus when the screen changes, so a screen reader starts there. */
+export function Title({ children, id }: { children: ReactNode; id?: string }) {
+  const ref = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    ref.current?.focus({ preventScroll: true });
+    window.scrollTo(0, 0);
+  }, [id]);
+  return <h1 ref={ref} tabIndex={-1}>{children}</h1>;
+}
+
+/** A report term the borrower can tap for its meaning. */
+export function Term({ k, children }: { k: TermKey; children?: ReactNode }) {
+  const { lang, explain, t } = useApp();
+  const { label } = term(lang, k);
+  return (
+    <button type="button" className="term" onClick={() => explain(k)}
+      aria-label={t('app.meaning', { term: label })}>
+      <span>{children ?? label}</span>
+    </button>
+  );
+}
+
+const DATES = new Set(['date_opened', 'date_of_last_payment', 'date_closed', 'date_reported_and_certified']);
+const MONEY = new Set(['current_balance', 'amount_overdue', 'sanctioned_amount', 'credit_limit', 'cash_limit',
+  'emi_amount', 'actual_payment_amount', 'value_of_collateral', 'written_off_amount_total',
+  'written_off_amount_principal', 'settlement_amount']);
+
+export function showValue(t: T, lang: Lang, field: string, value: unknown): string {
+  if (value === null || value === undefined || value === '') return t('app.blank');
+  if (MONEY.has(field) && typeof value === 'number') return money(value);
+  if (DATES.has(field)) return longDate(lang, String(value));
+  return String(value);
+}
+
+export function termFor(field: string, account?: Account): TermKey {
+  if (field.startsWith('payment_history')) return 'payment_history';
+  if (field.startsWith('contact.addresses')) return 'address';
+  if (field === 'sanctioned_amount' && account && account.credit_limit !== null) return 'high_credit';
+  const key = field.replace('personal.', '');
+  return key in glossaryEn ? (key as TermKey) : 'member_name';
+}
+export const fieldNames = (lang: Lang, fields: string[]): string =>
+  [...new Set(fields.map((f) => term(lang, termFor(f)).label))].join(', ');
+
+/** The exact fields a flag rests on. Two entries are shown side by side. */
+export function EvidenceTable({ evidence, accounts }: { evidence: Evidence[]; accounts: Account[] }) {
+  const { t, lang } = useApp();
+  const refs = [...new Set(evidence.map((e) => e.account))];
+  const fields = [...new Set(evidence.map((e) => e.field))];
+  const label = (field: string) => {
+    const account = accounts.find((a) => a.ref === refs[0]);
+    const month = field.startsWith('payment_history.') ? monthLabel(lang, field.slice(16)) : null;
+    return <Term k={termFor(field, account)}>{month ?? undefined}</Term>;
+  };
+  return (
+    <table className="evidence">
+      <caption>{t('q.fromReport')}</caption>
+      <tbody>
+        {fields.map((field) => {
+          const cells = refs.map((ref) => {
+            const e = evidence.find((x) => x.account === ref && x.field === field);
+            return <td key={ref ?? 'p'}>{e ? showValue(t, lang, field, e.value) : ''}</td>;
+          });
+          // Two entries need the full width for their values, so the label gets its own row.
+          return refs.length > 1 ? (
+            <Fragment key={field}>
+              <tr className="wide"><th scope="rowgroup" colSpan={refs.length}>{label(field)}</th></tr>
+              <tr className="values">{cells}</tr>
+            </Fragment>
+          ) : <tr key={field}><th scope="row">{label(field)}</th>{cells}</tr>;
+        })}
+      </tbody>
+    </table>
+  );
+}
+
+const isLate = (m: string) => !['XXX', 'STD'].includes(m) && !/^0+$/.test(m);
+
+/** The last 12 months of the payment grid. */
+export function PaymentStrip({ account }: { account: Account }) {
+  const { t, lang } = useApp();
+  const last = Object.keys(account.payment_history).sort().at(-1);
+  if (!last) return <p className="quiet">{t('strip12.none')}</p>;
+  const end = parseDate(`${last}-01`)!;
+  const months = Array.from({ length: 12 }, (_, i) => monthOf(addMonths(end, i - 11)));
+  const marks = months.map((m) => account.payment_history[m] ?? null);
+  const late = marks.filter((m) => m !== null && isLate(m)).length;
+  const none = marks.filter((m) => m === null || m === 'XXX').length;
+  return (
+    <div className="strip12" role="img" aria-label={t('strip12.label', { late, none, ok: 12 - late - none })}>
+      {months.map((m, i) => {
+        const mark = marks[i] ?? null;
+        const kind = mark === null || mark === 'XXX' ? 'none' : isLate(mark) ? 'late' : 'ok';
+        return (
+          <span key={m} className={`cell ${kind}`}>
+            <b>{kind === 'late' ? mark!.replace(/^0+/, '') : kind === 'ok' ? '✓' : '·'}</b>
+            <small>{monthInitial(lang, m)}</small>
+          </span>
+        );
+      })}
+    </div>
+  );
+}
+
+export function CopyButton({ text, label }: { text: string; label?: string }) {
+  const { t } = useApp();
+  const [state, setState] = useState<'idle' | 'copied' | 'failed'>('idle');
+  useEffect(() => {
+    if (state === 'idle') return;
+    const timer = setTimeout(() => setState('idle'), 2500);
+    return () => clearTimeout(timer);
+  }, [state]);
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setState('copied');
+    } catch {
+      setState('failed');
+    }
+  };
+  return (
+    <button type="button" className="button plain" onClick={copy}>
+      {state === 'copied' && <Icon name="check" />}
+      <span aria-live="polite">
+        {state === 'copied' ? t('app.copied') : state === 'failed' ? t('app.copyFailed') : label ?? t('app.copy')}
+      </span>
+    </button>
+  );
+}
+
+/** A destructive action asks for a second tap in place, instead of a pop-up. */
+export function ConfirmButton({ label, sure, onConfirm }: { label: string; sure: string; onConfirm: () => void }) {
+  const [armed, setArmed] = useState(false);
+  return (
+    <button type="button" className={`button ${armed ? 'danger' : 'plain'}`} onBlur={() => setArmed(false)}
+      onClick={() => (armed ? onConfirm() : setArmed(true))}>
+      <span aria-live="polite">{armed ? sure : label}</span>
+    </button>
+  );
+}
+
+export function downloadFile(name: string, text: string, type: string) {
+  const url = URL.createObjectURL(new Blob([text], { type }));
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+}
+
+export const Disclaimer = () => <p className="disclaimer">{useApp().t('app.disclaimer')}</p>;
+
+/** "consumer loan" inside an English sentence. Hindi keeps the report's own words. */
+export const kind = (lang: Lang, a: Pick<Account, 'account_type'> | undefined): string =>
+  (lang === 'en' ? (a?.account_type ?? 'account').toLowerCase() : a?.account_type ?? 'खाता');
+
+export function reasonFor(t: T, lang: Lang, flag: Flag, account: Account | undefined): string {
+  return t(`reason.${flag.error_type}`, {
+    closed: longDate(lang, account?.date_closed ?? null),
+    paid: longDate(lang, account?.date_of_last_payment ?? null),
+    months: lateMonths(flag).map((m) => monthLabel(lang, m)).join(', '),
+    status: account?.credit_facility_status ?? '',
+  });
+}
+/** Who a flag is about: the lender, or the borrower's own details. */
+export const whoFor = (t: T, account: { member_name: string | null } | undefined): string =>
+  account ? account.member_name ?? '–' : t('details.title');
+
+/** "3 loans" and "1 card", for the two places that count them. */
+export const countEntries = (t: T, accounts: Account[]) => {
+  const cards = accounts.filter(isCard).length;
+  return { loans: t('check.loans', { n: accounts.length - cards }), cards: t('check.cards', { n: cards }) };
+};
+export const isCard = (a: Account) => a.credit_limit !== null;
+export function openState(a: Account): 'open' | 'closed' | 'unknown' {
+  if (a.unread?.includes('date_closed' satisfies AccountField)) return 'unknown';
+  return a.date_closed !== null ? 'closed' : 'open';
+}

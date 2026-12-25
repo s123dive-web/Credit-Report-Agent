@@ -12,7 +12,7 @@ If instructions conflict: safety items M1 to M14, then the exact check definitio
 
 ## Run mode
 
-GATED. After each phase: run `npm run verify`, report what was built, tested and not verified, then wait for "proceed".
+AUTO (owner's decision, 25 December 2026). Run phases 2 to 5 without stopping, `npm run verify` after each. Stop after phase 5; version 2 is not built.
 Never push to `main`. Never weaken, skip or delete a test to get a pass. Never write a key to a file.
 
 ## What it does
@@ -32,7 +32,8 @@ Design choices made where the brief left room:
 - An entry marked not the borrower's gets that one flag; other questions about it are dropped.
 - Same-seriousness types: the closing-date problems (`balance_after_closure`, `closing_date_before_opening_date`) sort with "closed loans still open".
 - A trailing account suffix means a dash and one or two digits.
-- `Settled` and `Written-off` match regardless of case and punctuation, but no longer status text matches.
+- `Settled` and `Written-off` match inside longer wording too, such as "Post Write-off Settled" (owner approved).
+- The upload line reads "We don't store your credit report. Its text is sent to an AI service with your personal details hidden." (owner approved; one report takes several calls, so "sent once" was not true).
 
 ## Folders
 

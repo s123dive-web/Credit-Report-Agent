@@ -1,0 +1,190 @@
+import { useState } from 'react';
+import { BUREAU_EMAIL, BUREAU_PHONE, BUREAU_PORTAL_URL } from '../config';
+import { makeCase } from '../core/cases';
+import { formatDate, parseDate } from '../core/dates';
+import { needsMonths, type FlagView } from '../core/flow';
+import { buildLetter, letterEvidence, templateWording, type LetterContext, type Recipient } from '../core/letters';
+import { isEmail, mailLink } from '../core/mail';
+import { routeFor } from '../core/routes';
+import { sampleWording } from '../data/samples';
+import { longDate } from '../i18n';
+import { omit, useApp } from './app';
+import { BackLink } from './Home';
+import { CopyButton, Disclaimer, downloadFile, Icon, Term, Title, whoFor } from './parts';
+import { reportIsStale } from './Questions';
+import { useWording } from './wording';
+
+const iso = (day: number) => formatDate(day).split('/').reverse().join('-');
+
+export function LetterScreen({ id }: { id: string }) {
+  const { t, go, session, analysis, today } = useApp();
+  const view = analysis!.flags.find((f) => f.key === id && f.state === 'disputed');
+  // Nothing is drafted without a confirmed error and a report recent enough to dispute from.
+  if (!view || reportIsStale(session!, today(session!.sample))) {
+    return (
+      <>
+        <BackLink onBack={() => go({ name: 'result' })} />
+        <Title>{t('result.none')}</Title>
+        <p>{t('result.noneText')}</p>
+      </>
+    );
+  }
+  return <Draft view={view} />;
+}
+
+function Draft({ view }: { view: FlagView }) {
+  const { t, lang, go, session, analysis, setSession, saved, update, today } = useApp();
+  const s = session!;
+  const { flag, key } = view;
+  const now = today(s.sample);
+  const ctx: LetterContext = {
+    report: s.report, flag, input: s.input, enquiries: analysis!.enquiries, today: now,
+    months: needsMonths(flag) ? s.months[key] ?? null : null,
+  };
+  const writing = useWording(key, ctx);
+  const ai = s.wording[key];
+  const wording = (s.sample !== null ? sampleWording(s.sample, key) : typeof ai === 'object' ? ai : undefined)
+    ?? templateWording(ctx);
+  const route = routeFor(flag.error_type);
+  const toLender = route !== 'bureau';
+  const [tab, setTab] = useState<Recipient>(toLender ? 'lender' : 'bureau');
+  const [email, setEmail] = useState('');
+  const [sentOn, setSentOn] = useState(iso(now));
+  const [error, setError] = useState<string | null>(null);
+
+  const account = s.report.accounts.find((a) => a.ref === flag.account);
+  const caseId = `${s.run}:${key}`;
+  const sent = saved.cases.find((c) => c.id === caseId);
+  const built = { lender: buildLetter(ctx, 'lender', wording), bureau: buildLetter(ctx, 'bureau', wording) };
+  const text = (r: Recipient) => s.drafts[key]?.[r] ?? built[r].body;
+  const letter = (r: Recipient) => ({ subject: built[r].subject, body: text(r) });
+  const setText = (r: Recipient, value: string | undefined) => setSession((x) => {
+    const rest = omit(x.drafts[key] ?? {}, r);
+    return { ...x, drafts: { ...x.drafts, [key]: value === undefined ? rest : { ...rest, [r]: value } } };
+  });
+
+  const markSent = () => {
+    const filed = parseDate(sentOn);
+    if (filed === null || filed > now) return setError(t('letter.badDate'));
+    const made = makeCase(caseId, s.sample, s.report, flag, letterEvidence(ctx),
+      s.answers[key] ?? s.answers[flag.account ? 'yours' : 'details'] ?? 'yes',
+      { lender: toLender ? text('lender') : null, bureau: text('bureau') }, filed);
+    // Replacing by id means a double tap cannot create a second case.
+    update((d) => ({ ...d, cases: [...d.cases.filter((c) => c.id !== caseId), made] }));
+    go({ name: 'tracker' });
+  };
+
+  const pack: [React.ReactNode, string | null][] = [
+    [<Term key="c" k="control_number" />, s.report.control_number],
+    ...(account ? [
+      [<Term key="m" k="member_name" />, account.member_name],
+      [<Term key="t" k="account_type" />, account.account_type],
+      [<Term key="n" k="account_number" />, account.account_number],
+      [<Term key="d" k="date_opened" />, account.date_opened],
+    ] as [React.ReactNode, string | null][] : []),
+    [t('pack.section'), built.bureau.subject.replace(/^.*?: /, '')],
+    [t('pack.description'), `${wording.what} ${wording.ask}`],
+  ];
+  const lenderMail = mailLink(email, letter('lender'), route === 'lender_cc_bureau' ? BUREAU_EMAIL : undefined);
+  const bureauMail = mailLink(BUREAU_EMAIL, letter('bureau'));
+  const mailReady = isEmail(email);
+
+  if (writing.busy) {
+    return (
+      <>
+        <BackLink onBack={() => go({ name: 'result' })} />
+        <Title>{t('letter.writing')}</Title>
+        <div className="skeleton" aria-hidden="true"><i /><i /><i /><i /></div>
+        <button type="button" className="button plain" onClick={writing.cancel}>{t('app.cancel')}</button>
+      </>
+    );
+  }
+  const portal = (
+    <section className="send">
+      <h3><Icon name="out" />{t('letter.portal')}</h3>
+      <p className="quiet"><b>{t(toLender ? 'letter.portalAlso' : 'letter.recommended')}</b></p>
+      <p>{t(toLender ? 'letter.portalText' : 'letter.portalTextBureau')}</p>
+      <dl className="pack">
+        {pack.filter(([, v]) => v).map(([label, v], i) => (
+          <div key={i}><dt>{label}</dt><dd>{v}</dd><CopyButton text={v!} /></div>
+        ))}
+      </dl>
+      <a className="button plain" href={BUREAU_PORTAL_URL} target="_blank" rel="noreferrer noopener">
+        {t('letter.openPortal')}<Icon name="out" /></a>
+      <p className="quiet">{t('letter.portalNote')}</p>
+    </section>
+  );
+  return (
+    <>
+      <BackLink onBack={() => go({ name: 'result' })} />
+      <p className="who">{whoFor(t, account)}</p>
+      <Title>{t('letter.title')}</Title>
+      <p>{t(`err.${flag.error_type}`)}</p>
+      {ai === 'failed' && <p className="notice" role="status">{t('letter.template')}</p>}
+      <p>{t('letter.edit')}{lang === 'hi' && ` ${t('letter.english')}`}</p>
+      {toLender && (
+        <div className="tabs" role="group" aria-label={t('letter.to')}>
+          {(['lender', 'bureau'] as const).map((r) => (
+            <button key={r} type="button" aria-pressed={tab === r} onClick={() => setTab(r)}>
+              {t(r === 'lender' ? 'letter.toLender' : 'letter.toBureau')}</button>
+          ))}
+        </div>
+      )}
+      <label className="letter"><span className="sr">{t('letter.text')}</span>
+        <textarea lang="en" value={text(tab)} rows={18} spellCheck={false} data-testid="letter"
+          onChange={(e) => setText(tab, e.target.value)} /></label>
+      <div className="row">
+        <CopyButton text={text(tab)} label={t('letter.copyAll')} />
+        <button type="button" className="button plain"
+          onClick={() => downloadFile(`dispute-letter-${tab}.txt`, text(tab), 'text/plain;charset=utf-8')}>{t('app.download')}</button>
+      </div>
+      {s.drafts[key]?.[tab] !== undefined && (
+        <button type="button" className="link" onClick={() => setText(tab, undefined)}>{t('letter.reset')}</button>
+      )}
+      <Disclaimer />
+
+      <h2>{t('letter.send')}</h2>
+      {toLender && (
+        <section className="send">
+          <h3><Icon name="out" />{t('letter.emailLender')}</h3>
+          <p className="quiet"><b>{t('letter.recommended')}</b></p>
+          <p>{t('letter.emailLenderText')}</p>
+          <label><span>{t('letter.lenderEmail')}</span>
+            <input type="email" value={email} autoComplete="off" onChange={(e) => setEmail(e.target.value)} /></label>
+          {lenderMail.short && <p className="note">{t('letter.mailShort')}</p>}
+          <a className={`button primary ${mailReady ? '' : 'off'}`} role="link" aria-disabled={!mailReady}
+            href={mailReady ? lenderMail.href : undefined}>{t('letter.openMail')}</a>
+        </section>
+      )}
+      {portal}
+      <details className="send">
+        <summary>{t('letter.other')}</summary>
+        <h3>{t('letter.emailBureau')}</h3>
+        <p>{t('letter.emailBureauText')}</p>
+        {bureauMail.short && (
+          <><p className="note">{t('letter.mailShort')}</p><CopyButton text={text('bureau')} label={t('letter.copyAll')} /></>
+        )}
+        <a className="button plain" href={bureauMail.href}>{t('letter.openMail')}</a>
+        <p><a href={`tel:${BUREAU_PHONE.replace(/\s/g, '')}`}>{t('letter.phone', { phone: BUREAU_PHONE })}</a></p>
+      </details>
+
+      <section className="after">
+        <h2>{t('letter.sentTitle')}</h2>
+        {sent ? (
+          <>
+            <p>{t('letter.already', { date: longDate(lang, sent.filed) })}</p>
+            <button type="button" className="button primary" onClick={() => go({ name: 'tracker' })}>{t('app.tracker')}</button>
+          </>
+        ) : (
+          <>
+            <p>{t('letter.sentText')}</p>
+            <label><span>{t('letter.sentOn')}</span>
+              <input type="date" value={sentOn} max={iso(now)} onChange={(e) => setSentOn(e.target.value)} /></label>
+            {error && <p className="error" role="alert">{error}</p>}
+            <button type="button" className="button primary" onClick={markSent}>{t('letter.sent')}</button>
+          </>
+        )}
+      </section>
+    </>
+  );
+}

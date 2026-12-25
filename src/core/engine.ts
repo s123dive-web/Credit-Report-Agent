@@ -107,8 +107,8 @@ function checkAccount(a: Account, reportDay: Day | null) {
   }
 
   if (known('credit_facility_status')) {
-    const status = plain(a.credit_facility_status);
-    if (status === 'SETTLED' || status === 'WRITTEN OFF') {
+    // Longer wordings count too, such as "Post Write-off Settled" (approved by the owner).
+    if (/(^| )(SETTLED|WRIT(TEN|E) OFF)( |$)/.test(plain(a.credit_facility_status))) {
       flags.push(flag(a.ref, 'wrong_status', ev('credit_facility_status')));
     }
   }
