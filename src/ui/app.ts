@@ -24,6 +24,10 @@ export interface Session extends Progress {
   repairedFields: Record<string, string[]>;
 }
 
+/** Whether every entry was read in full, so the borrower does not have to check the reading first. */
+export const readsClean = (s: Session): boolean => s.report.accounts.length > 0
+  && s.report.accounts.every((a) => !a.unread?.length) && !Object.values(s.repairedFields).flat().length;
+
 export type Route =
   | { name: 'home' | 'samples' | 'upload' | 'check' | 'report' | 'result' | 'tracker' }
   /** `question` is the report, opened at one finding. */
@@ -67,7 +71,7 @@ export const newSession = (part: Pick<Session, 'report' | 'sample' | 'input'>): 
 });
 
 export function readRoute(hash: string): Route | null {
-  const [name, ...rest] = hash.replace(/^#\/?/, '').split('/');
+  const [name, ...rest] = (hash.replace(/^#\/?/, '') || 'home').split('/');
   if ((name === 'question' || name === 'letter') && rest.length) {
     try {
       return { name, id: decodeURIComponent(rest.join('/')) };

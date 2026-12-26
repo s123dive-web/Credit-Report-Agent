@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useEffectEvent, useRef, useState, type FormEvent } from 'react';
 import { AiOff, pool, repair, reviewAccount } from '../ai/client';
 import { AI_ON } from '../ai/switch';
 import { MAX_PDF_BYTES, MAX_PDF_PAGES } from '../config';
@@ -7,9 +7,10 @@ import { Masker } from '../core/mask';
 import { PdfError, readPdf } from '../pdf/extract';
 import { parseReport } from '../pdf/parse';
 import type { StringKey } from '../i18n/en';
-import { newSession, useApp } from './app';
-import { BackLink } from './Home';
+import { newSession, readsClean, useApp, type Session } from './app';
+import { BackLink, usePick } from './Home';
 import { Icon, Title } from './parts';
+import { loadReader, PickPdf, takeFile } from './pdfFile';
 
 type State = 'wait' | 'busy' | 'done' | 'failed';
 type Step =
@@ -20,31 +21,18 @@ type Step =
 
 const AT_A_TIME = 3;
 
-/** pdf.js is large, so it is only downloaded on this screen, and it starts while the borrower picks a file. */
-let reader: Promise<typeof import('pdfjs-dist')> | null = null;
-function loadReader() {
-  reader ??= Promise.all([
-    import('pdfjs-dist/legacy/build/pdf.mjs'),
-    import('pdfjs-dist/legacy/build/pdf.worker.min.mjs?url'),
-  ]).then(async ([pdfjs, worker]) => {
-    // Fetching the worker file now leaves it in the browser's cache for when it is started.
-    await fetch(worker.default);
-    pdfjs.GlobalWorkerOptions.workerSrc = worker.default;
-    return pdfjs as unknown as typeof import('pdfjs-dist');
-  });
-  reader.catch(() => { reader = null; });
-  return reader;
-}
-
 export function Upload() {
   const { t, go, saved, startSession, update } = useApp();
   const [step, setStep] = useState<Step>({ name: 'choose' });
+  const pick = usePick();
   const [over, setOver] = useState(false);
   const stop = useRef<AbortController | null>(null);
-  useEffect(() => {
-    loadReader().catch(() => { /* tried again, and reported, when a file is chosen */ });
-    return () => stop.current?.abort();
-  }, []);
+  /** A report that was read without a gap opens at once. One with something to check stops at the read check. */
+  const open = (session: Session) => {
+    const clean = readsClean(session);
+    startSession({ ...session, readConfirmed: clean });
+    go({ name: clean ? 'report' : 'check' });
+  };
 
   const start = async (file: File) => {
     // A second tap while a report is being read must not start a second read.
@@ -79,8 +67,7 @@ export function Upload() {
 
       if (!AI_ON) {
         // Not a fault to report: this site has no AI, so the rules and the standard letters are the whole of it.
-        startSession({ ...session, aiOff: true });
-        go({ name: 'check' });
+        open({ ...session, aiOff: true });
         return;
       }
 
@@ -115,12 +102,11 @@ export function Upload() {
         }
       });
       all.signal.throwIfAborted();
-      startSession({
+      open({
         ...session, report, aiNotes: notes, repairedFields, aiDown: off || failed > 0 || ai.signal.aborted,
         aiOff: off || failed === accounts.length || ai.signal.aborted,
         repaired: Object.values(repairedFields).flat().length,
       });
-      go({ name: 'check' });
     } catch (e) {
       if (all.signal.aborted) setStep({ name: 'choose', note: 'upload.cancelled' });
       else setStep({ name: 'choose', error: { key: e instanceof PdfError ? `upload.err.${e.reason}` : 'upload.err.unknown' } });
@@ -128,6 +114,21 @@ export function Upload() {
       all.abort();
     }
   };
+
+  // Starts on a file picked on another screen.
+  const begin = useEffectEvent((file: File) => void start(file));
+  useEffect(() => {
+    loadReader().catch(() => { /* tried again, and reported, when a file is chosen */ });
+    // After a tick, so a first mount that React throws away does not use the file up.
+    const timer = setTimeout(() => {
+      const file = takeFile();
+      if (file) begin(file);
+    });
+    return () => {
+      clearTimeout(timer);
+      stop.current?.abort();
+    };
+  }, []);
 
   if (step.name === 'choose') {
     return (
@@ -148,14 +149,7 @@ export function Upload() {
             {t(step.error.key, step.error.bureau ? { bureau: step.error.bureau } : {})}</p>
             : <span className="mark"><Icon name="file" /></span>}
           {step.note && <p className="notice" role="status">{t(step.note)}</p>}
-          <label className="button primary file">
-            <span>{t(step.error ? 'upload.another' : 'upload.choose')}</span>
-            <input type="file" accept="application/pdf,.pdf" onChange={(e) => {
-              const file = e.target.files?.[0];
-              e.target.value = '';
-              if (file) void start(file);
-            }} />
-          </label>
+          <PickPdf look="primary" label={t(step.error ? 'upload.another' : 'upload.choose')} onFile={(file) => void start(file)} />
           <p className="quiet">{t('upload.limits', { mb: MAX_PDF_BYTES / 1024 / 1024, pages: MAX_PDF_PAGES })}<span className="mouse"> {t('upload.drop')}</span></p>
         </section>
         <ul className="assure">
@@ -165,7 +159,7 @@ export function Upload() {
         </ul>
         <div className="or">
           <p>{t('upload.none')}</p>
-          <button type="button" className="button plain" onClick={() => go({ name: 'samples' })}>{t('home.sample')}</button>
+          <button type="button" className="button plain" onClick={() => pick(1)}>{t('home.sample')}</button>
         </div>
       </>
     );
@@ -203,6 +197,9 @@ export function Upload() {
 function Password({ wrong, answer }: { wrong: boolean; answer: (p: string | null) => void }) {
   const { t } = useApp();
   const [value, setValue] = useState('');
+  // Ready to type in. This runs after the heading has taken the focus.
+  const field = useRef<HTMLInputElement>(null);
+  useEffect(() => field.current?.focus(), []);
   const submit = (e: FormEvent) => {
     e.preventDefault();
     if (value) answer(value);
@@ -213,7 +210,7 @@ function Password({ wrong, answer }: { wrong: boolean; answer: (p: string | null
       <Title>{t('upload.passwordTitle')}</Title>
       {wrong && <p className="error" role="alert">{t('upload.passwordWrong')}</p>}
       <label><span>{t('upload.password')}</span>
-        <input type="password" value={value} autoComplete="off" onChange={(e) => setValue(e.target.value)} /></label>
+        <input ref={field} type="password" enterKeyHint="go" value={value} autoComplete="off" onChange={(e) => setValue(e.target.value)} /></label>
       <p className="quiet">{t('upload.passwordHelp')}</p>
       <button type="submit" className="button primary">{t('upload.unlock')}</button>
       <button type="button" className="button plain" onClick={() => answer(null)}>{t('app.cancel')}</button>

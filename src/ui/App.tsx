@@ -60,7 +60,7 @@ export function App() {
   const [session, setSessionState] = useState<Session | null>(() => loadSession<Session>());
   const [explained, setExplained] = useState<TermKey | null>(null);
   const [route, setRoute] = useState<Route>(() => {
-    const wanted = readRoute(window.location.hash) ?? { name: initial.data.cases.length ? 'tracker' : 'home' };
+    const wanted = (window.location.hash && readRoute(window.location.hash)) || { name: initial.data.cases.length ? 'tracker' : 'home' };
     return wanted;
   });
   const lang = saved.lang;

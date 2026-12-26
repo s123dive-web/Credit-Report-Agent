@@ -331,6 +331,8 @@ pre { white-space: pre-wrap; font: inherit; background: var(--paper); padding: v
 .hero .button.plain { background: transparent; border-color: #8fa1b7; color: #fff; }
 .hero .button.plain:hover { background: #22384f; }
 .hero .notice { color: var(--ink); }
+.private { display: flex; gap: var(--s2); color: #c6d2df; }
+.private .icon { margin-top: 0.15em; color: #7fe0c9; stroke-width: 2; }
 .again { display: flex; flex-wrap: wrap; gap: 0 var(--s4); }
 .again .link { color: #fff; }
 .promise { display: grid; align-content: start; gap: var(--s2); color: #c6d2df; }
@@ -677,6 +679,19 @@ details.send summary small { color: var(--soft); font-weight: 400; font-size: 0.
 @media (min-width: 60rem), (max-height: 30rem) {
   .pinned { padding: 0; border: 0; background: none; }
 }
+/* On a laptop the headline scrolls away while the findings are answered, so the next step comes along. */
+@media (min-width: 60rem) and (min-height: 30.01rem) {
+  .go .pinned.now { position: fixed; inset-inline: 0; bottom: 0; z-index: 3; margin: 0; padding: var(--s3) var(--s5); display: flex; justify-content: center; align-items: center; gap: var(--s5); background: var(--paper); border-top: 1px solid var(--line); }
+  .go .pinned.now .row { flex-flow: row nowrap; }
+  .go .pinned.now .button { flex: none; width: auto; min-width: 14rem; }
+  .go .pinned.now .button.primary, .go .pinned.now .button.primary:hover { background: var(--teal); border-color: var(--teal); color: #fff; }
+  .go .pinned.now .button.plain, .go .pinned.now .button.plain:hover { background: var(--card); border-color: var(--teal); color: var(--teal-dark); }
+  .go .pinned.now .still { color: var(--ink); font-size: 1rem; }
+  .go .pinned.now :focus-visible { outline-color: var(--slate); }
+  .screen.report:has(.now) { padding-bottom: 7rem; }
+}
+.readline { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 var(--s4); padding-block: var(--s2); }
+
 @media (hover: hover) and (pointer: fine) { .mouse { display: inline; } }
 
 /* ---- Screens. Phones first; each step adds room, never removes anything. ---- */

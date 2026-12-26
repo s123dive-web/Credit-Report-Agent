@@ -26,9 +26,8 @@ test('the app works when the browser refuses to store anything', async ({ page }
   await page.goto('/');
   await expect(page.getByText('This browser is not saving data')).toBeVisible();
   await page.getByRole('button', { name: 'Try with a sample report' }).click();
-  await page.locator('.picker button').first().click();
   await answerAll(page);
-  await page.getByRole('button', { name: 'See my letter' }).first().click();
+  await page.getByRole('button', { name: 'Read and send' }).first().click();
   await page.getByRole('button', { name: 'I’ve sent it' }).click();
   await page.getByRole('button', { name: 'Tracker', exact: true }).click();
   await expect(page.getByTestId('ring')).toBeVisible();
@@ -40,7 +39,7 @@ test('two open tabs keep each other’s cases, and a returning visitor lands on 
   await openSample(other, 2);
   for (const p of [page, other]) {
     await answerAll(p);
-    await p.getByRole('button', { name: 'See my letter' }).first().click();
+    await p.getByRole('button', { name: 'Read and send' }).first().click();
     await p.getByRole('button', { name: 'I’ve sent it' }).click();
     await p.getByRole('button', { name: 'Tracker', exact: true }).click();
   }
@@ -65,7 +64,8 @@ test('changing an answer removes the letter', async ({ page }) => {
   await expect(right(page, 'A1:balance_after_closure')).toBeInViewport();
   await right(page, 'A1:balance_after_closure').click();
   await page.locator('.dock .primary').click();
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('You confirmed 1 error');
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('Your letter about MALWA');
+  await page.getByRole('button', { name: 'See all results' }).click();
   await expect(page.getByText('A correct entry cannot be removed by disputing it')).toBeVisible();
   await page.goto('/#/letter/A1%3Abalance_after_closure');
   await expect(page.getByTestId('letter')).toHaveCount(0);

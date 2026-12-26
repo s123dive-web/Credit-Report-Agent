@@ -64,7 +64,8 @@ test('unfolding the phone half way keeps the answers', async ({ page }) => {
   await page.setViewportSize({ width: 830, height: 910 });
   await expect(wrong(page, 'B1:late_mark_after_closure')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByTestId('ask-B3:wrong_status')).toHaveAttribute('data-state', 'open');
-  await expect(page.getByRole('button', { name: 'See my letter' })).toBeInViewport();
+  await expect(page.getByRole('button', { name: 'Confirm 2 more' })).toBeInViewport();
+  await expect(page.getByRole('button', { name: 'Skip to my letter' })).toBeInViewport();
   await fits(page);
 });
 
@@ -72,7 +73,7 @@ test('on a phone, the next action is on screen without scrolling', async ({ page
   await openSample(page, 1);
   await expect(page.getByRole('button', { name: 'Confirm 2 findings' })).toBeInViewport();
   await answerAll(page);
-  await expect(page.getByRole('button', { name: 'See my letter' }).first()).toBeInViewport();
+  await expect(page.getByRole('button', { name: 'Read and send' }).first()).toBeInViewport();
 });
 
 for (const id of [1, 2, 3, 4]) {
@@ -111,3 +112,21 @@ test('the tracker says what to do next', async ({ page }) => {
   await expect(page.locator('.case h2')).toHaveText(await first.locator('b').innerText());
   await expect(page.locator('.nextstep')).toContainText(await first.locator('b').innerText());
 });
+
+for (const [width, height] of [[360, 740], [830, 910], [1366, 768], [1920, 1080]] as const) {
+  test(`after the last answer, the next step is in view at ${width}x${height}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await openSample(page, 2);
+    const yes = page.locator('.pick.dispute');
+    for (let i = 0; i < await yes.count(); i++) {
+      await yes.nth(i).click();
+      const next = page.getByRole('button', { name: i < 2 ? `Confirm ${2 - i} more` : 'Next: read and send 3 letters' });
+      await expect(next).toBeInViewport({ ratio: 1 });
+      // The two choices sit side by side.
+      if (i < 2) expect((await next.boundingBox())!.y).toBe((await page.getByRole('button', { name: /^Skip to my/ }).boundingBox())!.y);
+    }
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    await expect(page.getByRole('button', { name: 'Next: read and send 3 letters' })).toBeInViewport({ ratio: 1 });
+    await fits(page);
+  });
+}

@@ -109,7 +109,7 @@ export function Ask({ view, account, onNotMine }: { view: FlagView; account?: Ac
         </div>
       ) : (
         <div className="picks2">
-          <Pick look="dispute" value={dispute} on={state === 'disputed'} then={t('q.then.dispute')} onPick={() => yes()}
+          <Pick look="dispute" value={dispute} on={state === 'disputed'} then={t(state === 'disputed' ? 'q.then.ready' : 'q.then.dispute')} onPick={() => yes()}
             label={some ? t('q.monthsGo', { n: given.length }) : say('dispute')} />
           <Pick look="keep" value={keep} on={state === 'correct'} label={say('keep')} then={t('q.then.keep')} onPick={no} />
         </div>
