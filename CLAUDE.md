@@ -40,9 +40,9 @@ Design choices made where the brief left room:
 - A sample opens straight on the dashboard; an upload still stops at the read check first. The check is one tap from the dashboard for both.
 - "Use the sample borrower's answers" is a demo shortcut, sample reports only. It answers only on a tap, and each answer can be changed.
 - Dashboard figures (`src/core/stats.ts`) are sums of what the report shows. The score is shown as reported, with no range, rating or estimate.
-- Questions: what looks wrong comes first, then one screen for details and accounts, where everything counts as right until it is tapped. Each answer states what it does ("I write a letter" / "I leave it as it is"), so nobody has to work out which of Yes and No disputes an entry. Every disputed entry still needs its own answer (M4).
+- Questions: what looks wrong comes first, then one screen for details and accounts, where everything counts as right until it is tapped. Each answer states what it does ("I write a letter" / "I leave it as it is"), so nobody has to work out which of Yes and No disputes an entry. Every disputed entry still needs its own answer (M4). The answers sit between the question and the report's fields and are never pinned over them.
 - The tracker opens one dispute at a time from a list: the one chosen, else one whose time is up, else the latest sent. "Not yet" opens the claim directly.
-- Home shows a real finding from sample 2, and four problems that each open the matching sample.
+- Home shows a real finding from sample 2 that can be answered on the spot, and four problems that each open the matching sample.
 - One layout for every screen: phones first, more columns from 40rem and 60rem, nothing pinned when the screen is short. The step strip is pinned from 40rem up only. No inline styles (the security policy blocks them), so charts are SVG.
 - The upload line reads "We don't store your credit report. Its text is sent to an AI service with your personal details hidden." (owner approved; one report takes several calls, so "sent once" was not true). The GitHub Pages build says "Your credit report stays in this browser. This app does not send it anywhere."
 

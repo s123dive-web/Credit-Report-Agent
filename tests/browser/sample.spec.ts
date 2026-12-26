@@ -204,6 +204,29 @@ test('an account can be marked as not mine from its own question', async ({ page
   expect(await results(page)).toEqual(['A1:not_your_loan']);
 });
 
+test('Home lets you answer a finding on the spot, and opens its report', async ({ page }) => {
+  await page.goto('/');
+  const hero = page.locator('.example');
+  await expect(hero).not.toContainText('Letter drafted');
+  await hero.getByRole('button', { name: 'No, the report is right' }).click();
+  await expect(hero.getByRole('status')).toContainText('No letter.');
+  await hero.getByRole('button', { name: 'Yes, this is wrong' }).click();
+  await expect(hero.getByRole('status')).toContainText('Letter drafted');
+  await hero.getByRole('button', { name: 'Open this whole report' }).click();
+  await expect(page.getByTestId('verdict')).toBeVisible();
+});
+
+test('on a small phone the answers do not cover the question or its evidence', async ({ page }) => {
+  await openSample(page, 2);
+  await page.getByRole('button', { name: /^Answer \d/ }).click();
+  const box = async (css: string) => (await page.locator(css).first().boundingBox())!;
+  const [title, strip, answers, last, proof] = [await box('h1'), await box('.asking .strip12'), await box('.answers'), await box('.choice.keep'), await box('.proof')];
+  expect(strip.y).toBeGreaterThanOrEqual(title.y + title.height);
+  expect(answers.y).toBeGreaterThanOrEqual(strip.y + strip.height);
+  expect(proof.y).toBeGreaterThanOrEqual(answers.y + answers.height);
+  expect(last.y + last.height).toBeLessThanOrEqual(740);
+});
+
 test('a problem on Home opens a report that has it', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: /^A duplicate and a stranger/ }).click();

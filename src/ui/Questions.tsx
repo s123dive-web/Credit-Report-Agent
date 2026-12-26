@@ -66,11 +66,13 @@ export function Questions({ id }: { id: string }) {
   const last = back && outcomeOf(back, s);
   return (
     <>
-      <BackLink onBack={() => go(back ? { name: 'question', id: back.id } : { name: 'report' })} />
       <div className="track">
-        <p className="quiet progress">
-          {t('q.progress', { n: index + 1, of: questions.length })}{left > 0 && ` · ${t('q.left', { n: left })}`}
-        </p>
+        <div className="where">
+          <BackLink onBack={() => go(back ? { name: 'question', id: back.id } : { name: 'report' })} />
+          <p className="quiet progress">
+            {t('q.progress', { n: index + 1, of: questions.length })}{left > 0 && <span> · {t('q.left', { n: left })}</span>}
+          </p>
+        </div>
         <div className="segs" aria-hidden="true">
           {questions.map((x, i) => <i key={x.id} className={i === index ? 'now' : outcomeOf(x, s) ? 'done' : ''} />)}
         </div>
@@ -163,7 +165,8 @@ function FlagQ({ flag, id, submit }: { flag: Flag; id: string; submit: Submit })
       <div className="asking">
         <p className="who"><b>{account?.member_name ?? '–'}</b>{account?.account_type && <span>{account.account_type}</span>}</p>
         <Title>{title}</Title>
-        {flag.detection === 'auto' && <p className="lead">{reasonFor(t, lang, flag, account)}</p>}
+        {(flag.detection === 'auto' || flag.error_type === 'closed_still_open') && <p className="lead">{reasonFor(t, lang, flag, account)}</p>}
+        {months.length > 0 && account && !many && <PaymentStrip account={account} flagged={months} />}
         {many && (
           <ul className="months">
             {months.map((m) => {
@@ -177,11 +180,6 @@ function FlagQ({ flag, id, submit }: { flag: Flag; id: string; submit: Submit })
             })}
           </ul>
         )}
-      </div>
-      <div className="proof">
-        {months.length > 0 && account && !many && <PaymentStrip account={account} flagged={months} />}
-        <EvidenceTable evidence={flag.evidence} accounts={s.report.accounts} />
-        <Meaning k={MEANING[flag.error_type]} />
       </div>
       <div className="dock answers">
         {many ? (
@@ -198,6 +196,10 @@ function FlagQ({ flag, id, submit }: { flag: Flag; id: string; submit: Submit })
           <button type="button" className="link" onClick={() => submit('unsure')}>{t('q.unsure')}</button>
           {flag.account && <button type="button" className="link" onClick={notMine}>{t('q.notMyAccount')}</button>}
         </div>
+      </div>
+      <div className="proof">
+        <EvidenceTable evidence={flag.evidence} accounts={s.report.accounts} />
+        <Meaning k={MEANING[flag.error_type]} />
       </div>
     </>
   );

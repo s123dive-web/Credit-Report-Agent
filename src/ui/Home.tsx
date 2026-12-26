@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { AI_ON } from '../ai/switch';
 import { LENDER_DAYS, RESOLUTION_DAYS } from '../config';
 import { SAMPLE_IDS, sampleInput, sampleReport } from '../data/samples';
@@ -35,13 +36,13 @@ export function Home() {
               {saved.cases.length > 0 && <button type="button" className="link" onClick={() => go({ name: 'tracker' })}>{t('home.cases')}</button>}
             </div>
           )}
-          <ul className="promise">
-            <li><Icon name="shield" /><span>{t(AI_ON ? 'home.privacy' : 'home.privacyLocal')}</span></li>
-            <li><Icon name="check" /><span>{t('home.free')}</span></li>
-            <li><Icon name="letter" /><span>{t('home.scope')}</span></li>
-          </ul>
         </div>
-        <Example />
+        <Example open={() => pick(2)} />
+        <ul className="promise">
+          <li><Icon name="shield" /><span>{t(AI_ON ? 'home.privacy' : 'home.privacyLocal')}</span></li>
+          <li><Icon name="check" /><span>{t('home.free')}</span></li>
+          <li><Icon name="letter" /><span>{t('home.scope')}</span></li>
+        </ul>
       </div></div>
       <div className="band white"><div className="in">
         <h2 className="sr">{t('home.why')}</h2>
@@ -111,9 +112,10 @@ const EXAMPLE = (() => {
   const flag = runChecks(report, {}).flags.find((f) => f.error_type === 'late_mark_after_closure')!;
   return { flag, account: report.accounts.find((a) => a.ref === flag.account)! };
 })();
-/** A real finding from sample 2, so the first screen shows what the app does. */
-function Example() {
+/** A real finding from sample 2 that can be answered on the spot, so the first screen is the app itself. */
+function Example({ open }: { open: () => void }) {
   const { t, lang } = useApp();
+  const [said, setSaid] = useState<'dispute' | 'keep' | null>(null);
   const { flag, account } = EXAMPLE;
   return (
     <figure className="example">
@@ -121,9 +123,21 @@ function Example() {
         <p><b>{account.member_name}</b><span>{account.account_type} · {t('card.closed')}</span></p>
         <PaymentStrip account={account} flagged={lateMonths(flag)} />
         <p className="found"><Icon name="cross" /><span><b>{t('card.wrong')}</b> {reasonFor(t, lang, flag, account)}</span></p>
+        <div className="try" role="group" aria-label={t('home.tryIt')}>
+          {(['dispute', 'keep'] as const).map((side) => (
+            <button key={side} type="button" className="button plain" aria-pressed={said === side} onClick={() => setSaid(side)}>
+              {t(`q.say.auto.${side}`)}</button>
+          ))}
+        </div>
       </div>
-      <p className="after-entry"><span className="mark"><Icon name="letter" /></span>
-        <span><b>{t('home.drafted')}</b><small>{t('home.draftedTo', { who: account.member_name ?? '–' })}</small></span><Icon name="check" /></p>
+      <div role="status">
+        {said && (
+          <p className="after-entry" key={said}><span className="mark"><Icon name={said === 'dispute' ? 'letter' : 'check'} /></span>
+            <span><b>{t(said === 'dispute' ? 'home.drafted' : 'q.out.keep')}</b>
+              <small>{said === 'dispute' ? t('home.draftedTo', { who: account.member_name ?? '–' }) : t('q.then.keep')}</small></span></p>
+        )}
+      </div>
+      {said && <button type="button" className="button primary" onClick={open}>{t('home.openIt')}<Icon name="next" /></button>}
       <figcaption>{t('home.example')}</figcaption>
     </figure>
   );

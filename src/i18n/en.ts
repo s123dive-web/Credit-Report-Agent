@@ -354,6 +354,8 @@ export const en = {
   'tracker.new': 'Check another report',
 
   // Landing page, choices and disputes
+  'home.tryIt': 'Your turn: is this entry wrong?',
+  'home.openIt': 'Open this whole report',
   'tracker.summary': 'Where things stand',
   'home.free': 'No sign-up',
   'home.cases': 'See my disputes',
@@ -437,7 +439,7 @@ export const en = {
   'home.how3d': 'You read it, change it and send it yourself.',
   'home.how4': 'I count the days',
   'home.how4d': 'You always see what to do next, and when.',
-  'home.example': 'From a made-up report',
+  'home.example': 'Made-up report. Try an answer.',
   'dash.toCheck': 'to check',
   'dash.next': 'What happens next',
   'dash.plan1': 'Say what is wrong',

@@ -355,6 +355,8 @@ export const hi: Record<StringKey, string> = {
   'tracker.new': 'दूसरी रिपोर्ट जाँचें',
 
   // Landing page, choices and disputes
+  'home.tryIt': 'आपकी बारी: क्या यह एंट्री गलत है?',
+  'home.openIt': 'यह पूरी रिपोर्ट खोलें',
   'tracker.summary': 'अब तक की स्थिति',
   'home.free': 'साइन-अप नहीं',
   'home.cases': 'मेरी शिकायतें देखें',
@@ -438,7 +440,7 @@ export const hi: Record<StringKey, string> = {
   'home.how3d': 'आप उसे पढ़ें, बदलें और खुद भेजें।',
   'home.how4': 'दिन मैं गिनता हूँ',
   'home.how4d': 'आपको हमेशा दिखता है कि आगे क्या करना है, और कब।',
-  'home.example': 'एक नमूना रिपोर्ट से',
+  'home.example': 'काल्पनिक रिपोर्ट। एक जवाब आज़माएँ।',
   'dash.toCheck': 'देखने हैं',
   'dash.next': 'आगे क्या होगा',
   'dash.plan1': 'बताएँ क्या गलत है',
