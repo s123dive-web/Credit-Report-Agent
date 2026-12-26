@@ -1,6 +1,6 @@
 // Small shared pieces.
 import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
-import { lateMonths, type CardState } from '../core/flow';
+import { lateMonths, type CardState, type FlagView } from '../core/flow';
 import { isLate, lastTwelve } from '../core/stats';
 import type { Account, AccountField, Evidence, Flag } from '../core/types';
 import { longDate, money, monthInitial, monthLabel, term, type Lang, type T } from '../i18n';
@@ -19,7 +19,18 @@ const PATHS = {
   letter: 'M6.5 3.5h7.5l4 4v13H6.5zM9.5 11.5h5.5M9.5 15.5h5.5',
   clock: 'M12 4a8 8 0 1 0 .01 0M12 8v4.5l3 2',
   shield: 'M12 3.5l7 2.8v5.2c0 4.3-2.9 7.3-7 9-4.1-1.7-7-4.7-7-9V6.3zM9 12l2.2 2.2L15.2 10',
+  copy: 'M9 9h10.5v10.5H9zM5 15V4.5h10.5',
+  person: 'M12 12a4 4 0 1 0-.01 0M4.5 20c1-3.6 4-5.2 7.5-5.2s6.5 1.6 7.5 5.2',
+  rupee: 'M7 5h10M7 9h10M7 5c7.5 0 7.5 8.5 0 8.5l7 6',
+  lock: 'M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3',
 } as const;
+export type IconName = keyof typeof PATHS;
+/** A report with one line picked out. */
+export const Logo = () => (
+  <svg className="logo" viewBox="0 0 32 32" aria-hidden="true" focusable="false">
+    <rect width="32" height="32" rx="9" /><path d="M9 10.5h14M9 21.5h7" /><path className="hit" d="M9 16h9M20.5 16.5l2 2 4-4.5" />
+  </svg>
+);
 export function Icon({ name }: { name: keyof typeof PATHS }) {
   return (
     <svg className="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
@@ -218,6 +229,9 @@ export function reasonFor(t: T, lang: Lang, flag: Flag, account: Account | undef
     status: account?.credit_facility_status ?? '',
   });
 }
+/** Where a flag is answered: details and accounts share one screen. */
+export const questionFor = (f: FlagView): string =>
+  ['wrong_personal_details', 'not_your_loan'].includes(f.flag.error_type) ? 'you' : f.key;
 /** Who a flag is about: the lender, or the borrower's own details. */
 export const whoFor = (t: T, account: { member_name: string | null } | undefined): string =>
   account ? account.member_name ?? '–' : t('details.title');
@@ -227,6 +241,31 @@ export const countEntries = (t: T, accounts: Account[]) => {
   const cards = accounts.filter(isCard).length;
   return { loans: t('check.loans', { n: accounts.length - cards }), cards: t('check.cards', { n: cards }) };
 };
+/** Shares of a whole. The words beside it say the same, so it is hidden from screen readers. */
+export function Donut({ parts, middle, note, dim }: {
+  parts: { kind: string; n: number }[]; middle: ReactNode; note: ReactNode; dim?: string | null;
+}) {
+  const r = 48;
+  const round = 2 * Math.PI * r;
+  const shown = parts.filter((p) => p.n);
+  const total = shown.reduce((n, p) => n + p.n, 0);
+  const gap = shown.length > 1 ? 4 : 0;
+  return (
+    <div className="donut" aria-hidden="true">
+      <svg viewBox="0 0 120 120">
+        <g transform="rotate(-90 60 60)">
+          <circle className="base" cx="60" cy="60" r={r} />
+          {shown.map((p, i) => (
+            <circle key={p.kind} className={`${p.kind}${dim && dim !== p.kind ? ' dim' : ''}`} cx="60" cy="60" r={r}
+              strokeDasharray={`${(p.n / total) * round - gap} ${round}`}
+              strokeDashoffset={-(shown.slice(0, i).reduce((n, x) => n + x.n, 0) / total) * round} />
+          ))}
+        </g>
+      </svg>
+      <span>{middle}<small>{note}</small></span>
+    </div>
+  );
+}
 /** A numbered step, on Home, the dashboard and the letter. */
 export function Step({ n, title, children, state = 'next', as: Heading = 'h2' }: {
   n: number; title: ReactNode; children?: ReactNode; state?: 'done' | 'now' | 'next'; as?: 'h2' | 'h3';

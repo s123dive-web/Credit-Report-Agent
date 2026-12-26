@@ -4,7 +4,7 @@ import type { StringKey } from '../i18n/en';
 import { longDate } from '../i18n';
 import { useApp } from './app';
 import { BackLink } from './Home';
-import { Disclaimer, Icon, whoFor, Title } from './parts';
+import { Disclaimer, Icon, questionFor, whoFor, Title } from './parts';
 import { reportIsStale } from './Questions';
 
 export function Result() {
@@ -23,8 +23,6 @@ export function Result() {
   const unknown = enquiries.filter((e) => e.linkedAccount === null
     && s.answers[`enquiry:${s.report.enquiries.indexOf(e.enquiry)}`] === 'no');
   const notes = s.report.accounts.flatMap((a) => (s.aiNotes[a.ref] ?? []).map((n) => ({ a, n })));
-  const questionFor = (f: FlagView) => f.flag.error_type === 'wrong_personal_details' ? 'details'
-    : f.flag.error_type === 'not_your_loan' ? 'yours' : f.key;
   const findKey = (f: FlagView): StringKey => {
     const type = f.flag.error_type;
     return type === 'wrong_personal_details' || type === 'not_your_loan' ? `find.${type}` : 'find.default';
@@ -64,7 +62,7 @@ export function Result() {
               <div className="act">
               <button type="button" className={`button ${f === nextUp ? 'primary' : 'plain'}`}
                 onClick={() => go({ name: 'letter', id: f.key })}>{t('result.see')}</button>
-              <button type="button" className="link" onClick={() => go({ name: 'question', id: questionFor(f) })}>{t('q.current', { answer: t(s.answers[questionFor(f)] === 'no' ? 'q.no' : 'q.yes') })}</button>
+              <button type="button" className="link" onClick={() => go({ name: 'question', id: questionFor(f) })}>{t('q.change')}</button>
               </div>
             </li>
           );

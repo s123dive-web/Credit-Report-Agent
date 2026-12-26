@@ -68,8 +68,10 @@ export function sampleAnswers<P extends Progress>(p: P): P {
   const next = { ...p, answers: { ...p.answers }, months: { ...p.months } };
   for (const q of analyse(p).questions) {
     if (isAnswered(q, p)) continue;
-    if (q.kind === 'details') next.answers[q.id] = p.input.corrections ? 'no' : 'yes';
-    else if (q.kind === 'yours') next.answers[q.id] = p.input.notMine?.length ? 'no' : 'yes';
+    if (q.kind === 'you') {
+      next.answers.details = p.input.corrections ? 'no' : 'yes';
+      next.answers.yours = p.input.notMine?.length ? 'no' : 'yes';
+    }
     else if (q.kind === 'enquiry') next.answers[q.id] = 'no';
     else {
       next.answers[q.id] = disputeAnswer(q.flag.error_type);

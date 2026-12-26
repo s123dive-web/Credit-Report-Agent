@@ -40,7 +40,10 @@ Design choices made where the brief left room:
 - A sample opens straight on the dashboard; an upload still stops at the read check first. The check is one tap from the dashboard for both.
 - "Use the sample borrower's answers" is a demo shortcut, sample reports only. It answers only on a tap, and each answer can be changed.
 - Dashboard figures (`src/core/stats.ts`) are sums of what the report shows. The score is shown as reported, with no range, rating or estimate.
-- One layout for every screen: phones first, more columns from 40rem and 60rem, nothing pinned when the screen is short. No inline styles (the security policy blocks them), so charts are SVG.
+- Questions: what looks wrong comes first, then one screen for details and accounts, where everything counts as right until it is tapped. Each answer states what it does ("I write a letter" / "I leave it as it is"), so nobody has to work out which of Yes and No disputes an entry. Every disputed entry still needs its own answer (M4).
+- The tracker opens one dispute at a time from a list: the one chosen, else one whose time is up, else the latest sent. "Not yet" opens the claim directly.
+- Home shows a real finding from sample 2, and four problems that each open the matching sample.
+- One layout for every screen: phones first, more columns from 40rem and 60rem, nothing pinned when the screen is short. The step strip is pinned from 40rem up only. No inline styles (the security policy blocks them), so charts are SVG.
 - The upload line reads "We don't store your credit report. Its text is sent to an AI service with your personal details hidden." (owner approved; one report takes several calls, so "sent once" was not true). The GitHub Pages build says "Your credit report stays in this browser. This app does not send it anywhere."
 
 ## Folders
@@ -87,7 +90,7 @@ Status `done` means the named tests passed in `npm run verify`. The GitHub Pages
 | M1 Mask before anything leaves the device | `mask.test.ts`; `ai-client.test.ts` "holds nothing personal"; browser 9 | done |
 | M2 Every flag tied to the report | `engine.test.ts` "rejects a flag with no source"; answer-key test | done |
 | M3 Rules recheck the AI | `api.test.ts` "what each task keeps"; `ai-client.test.ts` "repairing a field", "the review can only ask" | done |
-| M4 Nothing disputed without a yes | `flow-letters.test.ts`; `stats.test.ts` "demo answers"; browser 1, "the demo shortcut" | done |
+| M4 Nothing disputed without a yes | `flow-letters.test.ts`; `stats.test.ts` "demo answers"; browser 1, "the demo shortcut", "every answer says what happens next" | done |
 | M5 Letters say only what was confirmed | `flow-letters.test.ts`; `api.test.ts` "refuses invented facts, law, blame and proof" | done |
 | M6 No disputing true entries | `flow-letters.test.ts` "closes a confirmed-correct entry" | done |
 | M7 Bad uploads handled kindly | `pdf.test.ts`; browser 5, "a locked PDF", 2 (sample 5) | done |

@@ -27,8 +27,9 @@ test('1. sample 1 from Home to the claim', async ({ page }) => {
   await page.goto('/#/letter/A1%3Abalance_after_closure');
   await expect(page.getByTestId('letter')).toHaveCount(0);
   await page.goto('/#/report');
-  await page.getByRole('button', { name: /^Answer/ }).click();
-  await shot(page, '05-question-details');
+  await page.getByRole('button', { name: /^Answer \d/ }).click();
+  await expect(page.getByText('I write a letter to get it corrected.')).toBeVisible();
+  await shot(page, '05-question');
   await page.goto('/#/report');
   await answerAll(page);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('You confirmed 2 errors');
@@ -50,8 +51,8 @@ test('1. sample 1 from Home to the claim', async ({ page }) => {
   await page.getByRole('button', { name: 'Day 31' }).click();
   await expect(page.getByTestId('meter')).toContainText('Rs 100 owed so far');
   await expect(page.getByRole('heading', { name: 'Has this been fixed?' })).toBeVisible();
+  // One tap: "Not yet" opens the claim.
   await page.getByRole('button', { name: 'Not yet' }).click();
-  await page.getByRole('button', { name: 'Draft my claim' }).click();
   await expect(page.getByTestId('claim')).toHaveValue(/Days late: 1\nAmount claimed up to today: Rs 100/);
   await page.getByTestId('meter').scrollIntoViewIfNeeded();
   await shot(page, '09-meter');
@@ -77,7 +78,7 @@ test('2. sample 5 is clean but too old', async ({ page }) => {
   await openSample(page, 5);
   await expect(page.getByTestId('stale')).toContainText('107 days old');
   await expect(page.getByTestId('stale')).toContainText('I found nothing wrong');
-  await expect(page.getByRole('button', { name: /^Answer/ })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /^Answer \d/ })).toHaveCount(0);
   await expect(page.locator('[data-state="fine"]')).toHaveCount(3);
   await shot(page, '10-stale');
 });
@@ -100,12 +101,13 @@ test('6. Hindi and back on three screens', async ({ page }) => {
   await shot(page, '12-report-hindi');
   await page.locator('.dock .primary').click();
   await check();
+  await page.goto('/#/question/you');
   await page.locator('.term').first().click();
   await expect(page.getByRole('dialog')).toContainText('आपका नाम');
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await page.getByRole('button', { name: 'English' }).click();
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Is all of this correct?');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Is anything here wrong?');
   // Remembered on the next visit.
   await page.getByRole('button', { name: 'हिन्दी' }).click();
   await page.goto('/#/home');
@@ -115,9 +117,9 @@ test('6. Hindi and back on three screens', async ({ page }) => {
 
 test('7. a refresh resumes the same question, and Back works', async ({ page }) => {
   await openSample(page, 2);
-  await page.getByRole('button', { name: /^Answer/ }).click();
-  await page.getByRole('button', { name: 'Yes, all correct' }).click();
-  await page.getByRole('button', { name: 'Yes, all mine' }).click();
+  await page.getByRole('button', { name: /^Answer \d/ }).click();
+  await page.getByRole('button', { name: /^Yes, this is wrong/ }).click();
+  await page.getByRole('button', { name: /^No, I paid on time/ }).click();
   await expect(page.getByText('Question 3 of')).toBeVisible();
   const title = await page.getByRole('heading', { level: 1 }).innerText();
   await page.reload();
@@ -125,7 +127,7 @@ test('7. a refresh resumes the same question, and Back works', async ({ page }) 
   await expect(page.getByText('Question 3 of')).toBeVisible();
   await page.goBack();
   await expect(page.getByText('Question 2 of')).toBeVisible();
-  await expect(page.getByText('Your answer: Yes')).toBeVisible();
+  await expect(page.locator('.choice[aria-pressed="true"]')).toContainText('No, I paid on time');
 });
 
 test('8. sample mode and the tracker work with the network off', async ({ page, context }) => {
@@ -162,16 +164,49 @@ test('10. the sample path works by keyboard alone', async ({ page, browserName }
   };
   await press(/^Try with a sample/);
   await press(/Closed loans still/);
-  await press(/^Answer 4/);
-  await press(/^Yes, all correct/);
-  await press(/^Yes, all mine/);
-  await press(/^Yes$/);
-  await press(/^Yes$/);
+  await press(/^Answer 3/);
+  await press(/^Yes, I closed it/);
+  await press(/^Yes, this is wrong/);
+  await press(/^No, everything is right/);
   await press(/^See my letter/);
   await press(/^I’ve sent it/);
   await expect(page.getByTestId('ring')).toBeVisible();
   await press(/^Day 31/);
   await press(/^Not yet/);
-  await press(/^Draft my claim/);
   await expect(page.getByTestId('claim')).toBeVisible();
+});
+
+test('every answer says what happens next, and is followed by what it did', async ({ page }) => {
+  await openSample(page, 1);
+  await page.getByRole('button', { name: /^Answer 3/ }).click();
+  await expect(page.locator('.choice.dispute')).toContainText('I write a letter to get it corrected.');
+  await expect(page.locator('.choice.keep')).toContainText('I leave it as it is. No letter.');
+  await page.locator('.choice.keep').click();
+  await expect(page.locator('.saved')).toHaveText('MALWA SMALL FIN BANK: Left as it is');
+  await page.getByRole('button', { name: 'Not sure, decide later' }).click();
+  await expect(page.locator('.saved')).toContainText('Set aside');
+  await page.locator('.dock .primary').click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Nothing to dispute');
+});
+
+test('an account can be marked as not mine from its own question', async ({ page }) => {
+  await openSample(page, 1);
+  await page.getByRole('button', { name: 'Answer this: KONKAN' }).click();
+  await page.getByRole('button', { name: 'This account is not mine' }).click();
+  for (let i = 0; i < 4 && !page.url().includes('#/result'); i++) {
+    const url = page.url();
+    if (url.endsWith('/you')) {
+      await expect(page.locator('.choices button').first()).toContainText('Not mine');
+      await page.locator('.dock .primary').click();
+    } else await page.locator('.choice.keep').click();
+    await expect(page).not.toHaveURL(url);
+  }
+  expect(await results(page)).toEqual(['A1:not_your_loan']);
+});
+
+test('a problem on Home opens a report that has it', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: /^A duplicate and a stranger/ }).click();
+  await expect(page.getByTestId('verdict')).toBeVisible();
+  await expect(page.locator('[data-testid^="card-"]', { hasText: 'Answer this' })).not.toHaveCount(0);
 });

@@ -41,21 +41,14 @@ export async function openSample(page: Page, id: number) {
   await page.locator('.picker button').nth(id - 1).click();
   await expect(page.getByTestId('verdict')).toBeVisible();
 }
-/** Gives the sample borrower's answers, as the hint on each question says. */
+/** Gives the sample borrower's answers, as marked on each question. */
 export async function answerAll(page: Page) {
   await page.getByRole('button', { name: /^Answer \d+ question/ }).click();
   for (let i = 0; i < 20 && !page.url().includes('#/result'); i++) {
     const url = page.url();
-    if (url.endsWith('/details')) {
-      const wrong = await page.getByText('answer is: Something is wrong').isVisible();
-      await page.getByRole('button', { name: wrong ? 'Something is wrong' : 'Yes, all correct', exact: true }).click();
-      if (wrong) await page.getByRole('button', { name: 'Next' }).click();
-    } else if (url.endsWith('/yours')) {
-      await page.locator('.dock .primary').click();
-    } else {
-      const hint = await page.locator('.demo').innerText();
-      await page.locator('.dock .answer').nth(/: Yes/.test(hint) ? 0 : 1).click();
-    }
+    // What the borrower would change is already marked, so the main button carries on with it.
+    if (url.endsWith('/you') || await page.locator('.months').count()) await page.locator('.dock .primary').click();
+    else await page.locator('.choice', { has: page.locator('.demo') }).click();
     await expect(page).not.toHaveURL(url);
   }
 }
@@ -74,27 +67,22 @@ export async function answerFromKey(page: Page, id: number) {
   for (let i = 0; i < 20 && !page.url().includes('#/result'); i++) {
     const url = page.url();
     await expect(page.locator('.demo')).toHaveCount(0);
-    if (url.endsWith('/details')) {
+    if (url.endsWith('/you')) {
       const right = key.borrower_entered_details;
-      if (!right) await page.getByRole('button', { name: 'Yes, all correct' }).click();
-      else {
-        await page.getByRole('button', { name: 'Something is wrong' }).click();
-        for (const [n, value] of [right.name, right.date_of_birth, right.address].entries()) {
-          await page.locator('.details > div').nth(n).getByRole('button', { name: 'Something is wrong' }).click();
-          await page.locator('.details > div').nth(n).locator('input').fill(value);
-        }
-        await page.getByRole('button', { name: 'Next' }).click();
+      for (const [n, value] of (right ? [right.name, right.date_of_birth, right.address] : []).entries()) {
+        const row = page.locator('.details > div').nth(n);
+        // A value the borrower would leave alone is not touched.
+        if ((await row.locator('dd').allInnerTexts()).includes(value)) continue;
+        await row.getByRole('button', { name: /^This is wrong/ }).click();
+        await row.locator('input').fill(value);
       }
-    } else if (url.endsWith('/yours')) {
       for (const f of key.expected_flags.filter((x) => x.error_type === 'not_your_loan')) {
         const n = sample(id).accounts.findIndex((a) => a.ref === f.account);
         await page.locator('.choices button').nth(n).click();
       }
       await page.locator('.dock .primary').click();
-    } else {
-      const no = /wrong_overdue_mark|enquiry/.test(url);
-      await page.locator('.dock .answer').nth(no ? 1 : 0).click();
-    }
+    } else if (url.includes('enquiry')) await page.locator('[data-answer="no"]').click();
+    else await page.locator('.choice.dispute').click();
     await expect(page).not.toHaveURL(url);
   }
 }
@@ -121,14 +109,12 @@ export async function tour(page: Page, check: (where: string) => Promise<void>) 
     await check(`question ${i + 1}`);
     const url = page.url();
     // The demo answers for sample 2, by place, so the tour works in either language.
-    if (url.endsWith('/details')) {
-      await page.locator('.dock .answer').nth(1).click();
-      await page.locator('.details button.plain').first().click();
+    if (url.endsWith('/you')) {
+      await page.locator('.details .edit button').first().click();
       await check('correcting a detail');
-      await page.locator('.dock .plain').click();
-    }
-    if (url.endsWith('/yours')) await page.locator('.dock .primary').click();
-    else await page.locator('.dock .answer').nth(url.includes('wrong_overdue_mark') ? 1 : 0).click();
+      await page.locator('.details .edit button').first().click();
+      await page.locator('.dock .primary').click();
+    } else await page.locator('.choice').first().click();
     await expect(page).not.toHaveURL(url);
   }
   await check('result');

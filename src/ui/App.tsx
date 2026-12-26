@@ -7,7 +7,7 @@ import { term, translator } from '../i18n';
 import type { TermKey } from '../i18n/glossary.en';
 import { discardDamaged, isOurs, load, loadSession, save, saveSession, wipe, empty, type Saved } from '../store/storage';
 import { AppContext, omit, readRoute, useApp, writeRoute, type AppState, type Route, type Session } from './app';
-import { downloadFile } from './parts';
+import { downloadFile, Logo } from './parts';
 import { ReadCheck } from './ReadCheck';
 import { ReportCards } from './ReportCards';
 import { Home, Samples } from './Home';
@@ -119,7 +119,7 @@ export function App() {
     answer: (id, a, change = (s) => s) => setSession((s) => {
       const next = change({ ...s, answers: { ...s.answers, [id]: a } });
       // A letter written for an earlier answer must not survive a change of answer.
-      if (id === 'details' || id === 'yours') return { ...next, drafts: {}, wording: {} };
+      if (id === 'you') return { ...next, drafts: {}, wording: {} };
       return { ...next, drafts: omit(next.drafts, id), wording: omit(next.wording, id) };
     }),
     today: (sample) => (sample === null ? todayInIndia() : DEMO_DAY + (saved.jump[sample] ?? 0)),
@@ -146,7 +146,7 @@ export function App() {
 
   return (
     <AppContext.Provider value={app}>
-      <Header />
+      <Header home={shown.name === 'home'} />
       {(needsReport && session) || (onTracker && (session || saved.cases.length > 0)) ? <Strip /> : null}
       {!persistent && <p className="notice warn" role="status">{t('app.notSaved')}</p>}
       {damaged !== null && (
@@ -169,12 +169,12 @@ export function App() {
   );
 }
 
-function Header() {
+function Header({ home }: { home: boolean }) {
   const { t, lang, update, go, saved, route } = useApp();
   return (
-    <header className="top">
+    <header className={`bar${home ? ' dark' : ''}`}><div className="top">
       <button type="button" className="brand" onClick={() => go({ name: 'home' })}
-        aria-label={`${APP_NAME}: ${t('app.home')}`}>{APP_NAME}</button>
+        aria-label={`${APP_NAME}: ${t('app.home')}`}><Logo />{APP_NAME}</button>
       {saved.cases.length > 0 && route.name !== 'tracker' && (
         <button type="button" className="link" onClick={() => go({ name: 'tracker' })}>{t('app.tracker')}</button>
       )}
@@ -182,7 +182,7 @@ function Header() {
         onClick={() => update((s) => ({ ...s, lang: lang === 'en' ? 'hi' : 'en' }))}>
         {lang === 'en' ? 'हिन्दी' : 'English'}
       </button>
-    </header>
+    </div></header>
   );
 }
 
