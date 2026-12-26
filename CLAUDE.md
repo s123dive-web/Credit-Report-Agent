@@ -17,7 +17,7 @@ Never push to `main`. Never weaken, skip or delete a test to get a pass. Never w
 
 ## What it does
 
-A borrower in India uploads a CIBIL report PDF. The app reads it, checks every entry, asks one plain question at a time, drafts the dispute, and tracks the 30-day deadline up to the Rs 100-a-day claim. The borrower sends everything themselves. That is version 1; the escalation ladder, Ombudsman draft, recheck and reply reader are version 2 and are not built now.
+A borrower in India uploads a CIBIL report PDF. The app reads it, checks every entry, asks for a plain Yes or No on each finding, drafts the dispute, and tracks the 30-day deadline up to the Rs 100-a-day claim. The borrower sends everything themselves. That is version 1; the escalation ladder, Ombudsman draft, recheck and reply reader are version 2 and are not built now.
 
 ## Architecture decisions
 
@@ -33,14 +33,17 @@ A borrower in India uploads a CIBIL report PDF. The app reads it, checks every e
 - TypeScript is held below 6.1 because typescript-eslint requires it.
 
 Design choices made where the brief left room:
-- An entry marked not the borrower's gets that one flag; other questions about it are dropped.
+- An entry marked not the borrower's gets that one flag; other findings about it are dropped. "Yes, it is mine" runs the other checks again.
 - Same-seriousness types: the closing-date problems (`balance_after_closure`, `closing_date_before_opening_date`) sort with "closed loans still open".
 - A trailing account suffix means a dash and one or two digits.
 - `Settled` and `Written-off` match inside longer wording too, such as "Post Write-off Settled" (owner approved).
 - A sample opens straight on the dashboard; an upload still stops at the read check first. The check is one tap from the dashboard for both.
 - "Use the sample borrower's answers" is a demo shortcut, sample reports only. It answers only on a tap, and each answer can be changed.
 - Dashboard figures (`src/core/stats.ts`) are sums of what the report shows. The score is shown as reported, with no range, rating or estimate.
-- Questions: what looks wrong comes first, then one screen for details and accounts, where everything counts as right until it is tapped. Each answer states what it does ("I write a letter" / "I leave it as it is"), so nobody has to work out which of Yes and No disputes an entry. Every disputed entry still needs its own answer (M4). The answers sit between the question and the report's fields and are never pinned over them.
+- Findings are answered on the report itself, one tap each (owner's request, 26 December 2026). Each card holds the question, the report's own fields, and two buttons that say what they do ("I write a letter" / "No letter"). The chosen one stays marked, the other changes it, and no card moves. There are no question screens; `#/question/<key>` opens the report at that finding.
+- Nothing is disputed without a yes (M4). With two or more findings the report itself contradicts (`detection: auto`), one button says yes to all of those. Findings that depend on what the borrower remembers (`ask`) are never in it: a letter must not say "I repaid this" unless they said so about that entry.
+- Several late months: one tap says all are wrong, "Only some months are wrong" lets them be picked.
+- Personal details, "Not my account" and unknown enquiries are optional and never block the letters. Untouched means nothing is disputed.
 - One dark panel per screen says the main thing (report verdict, letters to send, next step in the tracker) and holds the one main action. On the report that action is pinned at the bottom below 60rem.
 - The report shows entries that need a look as cards, each with its reason, and entries that look fine as one short row each. Tap either to see its fields.
 - The tracker opens one dispute at a time: the one chosen, else one whose time is up, else the latest sent. The list to pick from appears only with two or more disputes. A dispute whose time is up comes before letters still to send. "Not yet" opens the claim directly.
@@ -69,7 +72,7 @@ docs/               screenshots, demo script
 ```
 
 Data schema: `src/core/types.ts`. API (all POST, JSON, same origin): `/api/read-repair`, `/api/review`, `/api/write-letter`.
-Screens: Home, Sample picker, Upload, Read check, Report (the dashboard), Questions, Result, Letter and Send, Tracker, plus the Agent strip on every screen once a report is loaded.
+Screens: Home, Sample picker, Upload, Read check, Report (the dashboard), Result, Letter and Send, Tracker, plus the Agent strip on every screen once a report is loaded.
 
 ## Legal facts
 
@@ -93,7 +96,7 @@ Status `done` means the named tests passed in `npm run verify`. The GitHub Pages
 | M1 Mask before anything leaves the device | `mask.test.ts`; `ai-client.test.ts` "holds nothing personal"; browser 9 | done |
 | M2 Every flag tied to the report | `engine.test.ts` "rejects a flag with no source"; answer-key test | done |
 | M3 Rules recheck the AI | `api.test.ts` "what each task keeps"; `ai-client.test.ts` "repairing a field", "the review can only ask" | done |
-| M4 Nothing disputed without a yes | `flow-letters.test.ts`; `stats.test.ts` "demo answers"; browser 1, "the demo shortcut", "every answer says what happens next" | done |
+| M4 Nothing disputed without a yes | `flow-letters.test.ts`; `stats.test.ts` "demo answers"; browser 1, "the demo shortcut", "one tap settles a finding", "one button confirms everything the report itself contradicts", "does not answer for another" | done |
 | M5 Letters say only what was confirmed | `flow-letters.test.ts`; `api.test.ts` "refuses invented facts, law, blame and proof" | done |
 | M6 No disputing true entries | `flow-letters.test.ts` "closes a confirmed-correct entry" | done |
 | M7 Bad uploads handled kindly | `pdf.test.ts`; browser 5, "a locked PDF", 2 (sample 5) | done |

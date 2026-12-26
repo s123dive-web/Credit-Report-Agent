@@ -1,8 +1,10 @@
 // Small shared pieces.
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { lateMonths, type CardState, type FlagView } from '../core/flow';
+import { isStale } from '../core/clock';
+import { parseDate } from '../core/dates';
+import { lateMonths, type CardState } from '../core/flow';
 import { isLate, lastTwelve } from '../core/stats';
-import type { Account, AccountField, Evidence, Flag } from '../core/types';
+import type { Account, AccountField, Evidence, Flag, Report } from '../core/types';
 import { longDate, money, monthInitial, monthLabel, term, type Lang, type T } from '../i18n';
 import { glossaryEn, type TermKey } from '../i18n/glossary.en';
 import { useApp } from './app';
@@ -14,6 +16,7 @@ const PATHS = {
   partial: 'M6 12h12',
   back: 'M14.5 5.5L8 12l6.5 6.5',
   next: 'M9.5 5.5L16 12l-6.5 6.5',
+  down: 'M5.5 9.5L12 16l6.5-6.5',
   out: 'M9 6h9v9M18 6L7 17',
   mail: 'M4 6.5h16v11H4zM4.5 7l7.5 6 7.5-6',
   letter: 'M6.5 3.5h7.5l4 4v13H6.5zM9.5 11.5h5.5M9.5 15.5h5.5',
@@ -105,30 +108,23 @@ export function Value({ field, value }: { field: string; value: unknown }) {
 export const fieldNames = (lang: Lang, fields: string[]): string =>
   [...new Set(fields.map((f) => term(lang, termFor(f)).label))].join(', ');
 
-/** The exact fields a flag rests on. Two entries are shown side by side. */
-export function EvidenceTable({ evidence, accounts }: { evidence: Evidence[]; accounts: Account[] }) {
+/** The exact fields a flag rests on. Two entries are shown side by side. Each term is explained in the full entry. */
+export function Facts({ evidence, accounts }: { evidence: Evidence[]; accounts: Account[] }) {
   const { t, lang } = useApp();
   const refs = [...new Set(evidence.map((e) => e.account))];
-  const fields = [...new Set(evidence.map((e) => e.field))];
-  const label = (field: string) => {
-    const account = accounts.find((a) => a.ref === refs[0]);
-    const month = field.startsWith('payment_history.') ? monthLabel(lang, field.slice(16)) : null;
-    return <Term k={termFor(field, account)}>{month ?? undefined}</Term>;
-  };
+  const account = accounts.find((a) => a.ref === refs[0]);
   return (
-    // On a phone two entries are laid out as a grid, so the roles are spelled out: some browsers drop them there.
-    <table className={`evidence${refs.length > 1 ? ' pair' : ''}`} role="table">
-      <caption>{t('q.fromReport')}</caption>
-      <tbody role="rowgroup">
-        {fields.map((field) => {
-          const cells = refs.map((ref) => {
+    <dl className={`facts2${refs.length > 1 ? ' two' : ''}`} aria-label={t('q.fromReport')}>
+      {[...new Set(evidence.map((e) => e.field))].map((field) => (
+        <div key={field}>
+          <dt>{term(lang, termFor(field, account)).label}</dt>
+          {refs.map((ref) => {
             const e = evidence.find((x) => x.account === ref && x.field === field);
-            return <td key={ref ?? 'p'} role="cell">{e ? <Value field={field} value={e.value} /> : ''}</td>;
-          });
-          return <tr key={field} role="row"><th scope="row" role="rowheader">{label(field)}</th>{cells}</tr>;
-        })}
-      </tbody>
-    </table>
+            return <dd key={ref}>{e ? showValue(t, lang, field, e.value) : ''}</dd>;
+          })}
+        </div>
+      ))}
+    </dl>
   );
 }
 
@@ -226,9 +222,11 @@ export function reasonFor(t: T, lang: Lang, flag: Flag, account: Account | undef
     status: account?.credit_facility_status ?? '',
   });
 }
-/** Where a flag is answered: details and accounts share one screen. */
-export const questionFor = (f: FlagView): string =>
-  ['wrong_personal_details', 'not_your_loan'].includes(f.flag.error_type) ? 'you' : f.key;
+/** Too old for CIBIL's online dispute route, so nothing is drafted from it. */
+export function reportIsStale(report: Report, now: number): boolean {
+  const day = parseDate(report.report_date);
+  return day !== null && isStale(day, now);
+}
 /** Who a flag is about: the lender, or the borrower's own details. */
 export const whoFor = (t: T, account: { member_name: string | null } | undefined): string =>
   account ? account.member_name ?? '–' : t('details.title');

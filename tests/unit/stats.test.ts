@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { analyse, isAnswered, type Progress } from '../../src/core/flow';
+import { analyse, type Progress } from '../../src/core/flow';
 import { reportStats, sampleAnswers } from '../../src/core/stats';
 import { SAMPLE_IDS, sampleInput, sampleReport } from '../../src/data/samples';
 import { answerKey, loan, reportWith } from '../samples';
@@ -26,9 +26,9 @@ it('says when a figure was not read, and shows none instead of zero', () => {
 it.each([...SAMPLE_IDS])('the demo answers for sample %i dispute exactly the answer key', (id) => {
   const start: Progress = { report: sampleReport(id), input: sampleInput(id), answers: {}, months: {}, aiNotes: {} };
   const p = sampleAnswers(start);
-  const { questions, flags } = analyse(p);
+  const { flags, unknown } = analyse(p);
   expect(start.answers).toEqual({});
-  expect(questions.every((q) => isAnswered(q, p))).toBe(true);
+  expect(flags.every((f) => f.state !== 'open') && unknown.every((q) => p.answers[q.id])).toBe(true);
   expect(flags.filter((f) => f.state === 'disputed').map((f) => f.key).sort())
     .toEqual(answerKey.reports.find((r) => r.report === id)!.expected_flags.map((f) => `${f.account ?? 'details'}:${f.error_type}`).sort());
 });

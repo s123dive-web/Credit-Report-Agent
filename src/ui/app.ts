@@ -26,6 +26,7 @@ export interface Session extends Progress {
 
 export type Route =
   | { name: 'home' | 'samples' | 'upload' | 'check' | 'report' | 'result' | 'tracker' }
+  /** `question` is the report, opened at one finding. */
   | { name: 'question' | 'letter'; id: string };
 
 export interface AppState {

@@ -11,7 +11,6 @@ import { downloadFile, Logo } from './parts';
 import { ReadCheck } from './ReadCheck';
 import { ReportCards } from './ReportCards';
 import { Home, Samples } from './Home';
-import { Questions } from './Questions';
 import { Result } from './Result';
 import { LetterScreen } from './LetterScreen';
 import { Strip } from './Strip';
@@ -119,7 +118,6 @@ export function App() {
     answer: (id, a, change = (s) => s) => setSession((s) => {
       const next = change({ ...s, answers: { ...s.answers, [id]: a } });
       // A letter written for an earlier answer must not survive a change of answer.
-      if (id === 'you') return { ...next, drafts: {}, wording: {} };
       return { ...next, drafts: omit(next.drafts, id), wording: omit(next.wording, id) };
     }),
     today: (sample) => (sample === null ? todayInIndia() : DEMO_DAY + (saved.jump[sample] ?? 0)),
@@ -139,7 +137,7 @@ export function App() {
   const onTracker = shown.name === 'tracker';
   const screen = {
     home: <Home />, samples: <Samples />, upload: <Upload />, check: <ReadCheck />, report: <ReportCards />,
-    question: <Questions key={'id' in shown ? shown.id : ''} id={'id' in shown ? shown.id : ''} />,
+    question: <ReportCards key={'id' in shown ? shown.id : ''} at={'id' in shown ? shown.id : ''} />,
     result: <Result />, letter: <LetterScreen key={'id' in shown ? shown.id : ''} id={'id' in shown ? shown.id : ''} />,
     tracker: <Tracker />,
   }[shown.name];
@@ -163,7 +161,7 @@ export function App() {
           </div>
         </div>
       )}
-      <main className={`screen ${shown.name}`}>{screen}</main>
+      <main className={`screen ${shown.name === 'question' ? 'report' : shown.name}`}>{screen}</main>
       {explained && <Explain k={explained} onClose={() => setExplained(null)} />}
     </AppContext.Provider>
   );

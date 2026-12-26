@@ -2,7 +2,7 @@
 
 One wrong line in a credit report can get a home loan refused. This app finds those lines and helps the borrower get them fixed.
 
-A borrower in India uploads a CIBIL report PDF. The app reads it, checks every entry, asks one plain question at a time, drafts the dispute letter, and tracks the 30-day deadline up to the Rs 100-a-day claim. It works in English and Hindi. The borrower reads and sends everything themselves.
+A borrower in India uploads a CIBIL report PDF. The app reads it, checks every entry, asks for a plain Yes or No on each finding, drafts the dispute letter, and tracks the 30-day deadline up to the Rs 100-a-day claim. It works in English and Hindi. The borrower reads and sends everything themselves.
 
 This tool drafts documents for you to review and send. It is not legal or financial advice.
 
@@ -30,7 +30,7 @@ flowchart LR
   subgraph Browser["Borrower's browser"]
     PDF[Report PDF] --> Read[Label parser]
     Read --> Rules[Rule engine]
-    Rules --> Ask[One question at a time]
+    Rules --> Ask[Yes or No on each finding]
     Ask --> Letter[Letter]
     Letter --> Track[30-day tracker]
     Read --> Mask[Masking]

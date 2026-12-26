@@ -10,8 +10,7 @@ import { sampleWording } from '../data/samples';
 import { longDate } from '../i18n';
 import { omit, useApp } from './app';
 import { BackLink } from './Home';
-import { CopyButton, Disclaimer, downloadFile, Icon, Term, Title, whoFor } from './parts';
-import { reportIsStale } from './Questions';
+import { CopyButton, Disclaimer, downloadFile, Icon, Term, Title, whoFor, reportIsStale } from './parts';
 import { useWording } from './wording';
 
 const iso = (day: number) => formatDate(day).split('/').reverse().join('-');
@@ -20,7 +19,7 @@ export function LetterScreen({ id }: { id: string }) {
   const { t, go, session, analysis, today } = useApp();
   const view = analysis!.flags.find((f) => f.key === id && f.state === 'disputed');
   // Nothing is drafted without a confirmed error and a report recent enough to dispute from.
-  if (!view || reportIsStale(session!, today(session!.sample))) {
+  if (!view || reportIsStale(session!.report, today(session!.sample))) {
     return (
       <>
         <BackLink onBack={() => go({ name: 'result' })} />

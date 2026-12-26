@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { analyse, disputeAnswer, flagKey, isAnswered, type Progress } from '../../src/core/flow';
+import { analyse, disputeAnswer, flagKey, type Progress } from '../../src/core/flow';
 import { buildClaim, buildLetter, letterEvidence, type LetterContext } from '../../src/core/letters';
 import { clockState } from '../../src/core/clock';
 import { parseDate } from '../../src/core/dates';
@@ -12,11 +12,7 @@ const start = (id: number): Progress => ({
 });
 const answered = (id: number): Progress => {
   const p = start(id);
-  p.answers.details = p.input.corrections ? 'no' : 'yes';
-  p.answers.yours = p.input.notMine ? 'no' : 'yes';
-  for (const { key, flag } of analyse(p).flags) {
-    if (!['wrong_personal_details', 'not_your_loan'].includes(flag.error_type)) p.answers[key] = disputeAnswer(flag.error_type);
-  }
+  for (const { key, flag } of analyse(p).flags) p.answers[key] = disputeAnswer(flag.error_type);
   return p;
 };
 const context = (p: Progress, key: string): LetterContext => ({
@@ -44,15 +40,20 @@ describe('nothing is disputed without a yes (M4)', () => {
     p.answers['B2:wrong_overdue_mark'] = 'yes';
     expect(analyse(p).flags.find((f) => f.key === 'B2:wrong_overdue_mark')!.state).toBe('correct');
   });
+  it('confirming one account as not theirs leaves another one open', () => {
+    const p = start(3);
+    p.input = { ...p.input, notMine: [...p.input.notMine!, 'C1'] };
+    p.answers['C1:not_your_loan'] = 'yes';
+    const state = (key: string) => analyse(p).flags.find((f) => f.key === key)!.state;
+    expect([state('C1:not_your_loan'), state('C3:not_your_loan')]).toEqual(['disputed', 'open']);
+  });
   it('asks which months are wrong before several late marks are disputed', () => {
     const report = reportWith(loan({ payment_history: { '2026-09': '030', '2026-10': '060', '2026-11': '000' } }));
     const p: Progress = { report, input: {}, answers: {}, months: {}, aiNotes: {} };
-    const { flags, questions } = analyse(p);
+    const { flags } = analyse(p);
     const key = flagKey(flags[0]!.flag);
-    const question = questions.find((q) => q.id === key)!;
     p.answers[key] = 'no';
     expect(analyse(p).flags[0]!.state).toBe('open');
-    expect(isAnswered(question, p)).toBe(false);
     p.months[key] = ['2026-10'];
     expect(analyse(p).flags[0]!.state).toBe('disputed');
     const letter = buildLetter(context(p, key), 'lender').body;

@@ -163,7 +163,7 @@ const INSIDE = SAMPLE_IDS.map((id) => {
   const session = newSession({ report: sampleReport(id), sample: id, input: sampleInput(id) });
   const day = parseDate(session.report.report_date);
   return { id, accounts: session.report.accounts.length,
-    questions: day !== null && isStale(day, DEMO_DAY) ? 0 : analyse(session).questions.length };
+    questions: day !== null && isStale(day, DEMO_DAY) ? 0 : analyse(session).flags.length };
 });
 
 export function Samples() {

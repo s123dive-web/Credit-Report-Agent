@@ -33,7 +33,7 @@ const isLate = (mark: string) => LATE_CLASSES.has(mark) || (/^\d+$/.test(mark) &
 
 const above = (n: number | null): n is number => n !== null && n > 0;
 /** Case, spacing and punctuation differences do not make two texts different. */
-const plain = (s: string | null) => (s ?? '').toUpperCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ').trim();
+export const plain = (s: string | null) => (s ?? '').toUpperCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ').trim();
 
 const DATE_FIELDS = [
   'date_opened', 'date_of_last_payment', 'date_closed', 'date_reported_and_certified',

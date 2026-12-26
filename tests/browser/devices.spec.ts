@@ -1,4 +1,4 @@
-import { answerAll, expect, expected, fits, openSample, results, shot, test, tour } from './helpers';
+import { answerAll, expect, expected, fits, openSample, results, shot, test, tour, wrong } from './helpers';
 
 // CSS sizes. The two foldable sizes are close to an OnePlus Open, not measured on one.
 const SCREENS = {
@@ -57,23 +57,20 @@ test('a large amount is never split inside the number', async ({ page }) => {
   }
 });
 
-test('unfolding the phone in the middle of a question keeps the place and the answers', async ({ page }) => {
+test('unfolding the phone half way keeps the answers', async ({ page }) => {
   await page.setViewportSize({ width: 411, height: 930 });
   await openSample(page, 2);
-  await page.getByRole('button', { name: /^Answer \d/ }).click();
-  await page.getByRole('button', { name: /^Yes, this is wrong/ }).click();
-  await page.getByRole('button', { name: /^No, I paid on time/ }).click();
-  const title = await page.getByRole('heading', { level: 1 }).innerText();
+  await wrong(page, 'B1:late_mark_after_closure').click();
   await page.setViewportSize({ width: 830, height: 910 });
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText(title);
-  await expect(page.getByText('Question 3 of')).toBeVisible();
-  await expect(page.getByRole('button', { name: /^Yes, I repaid it in full/ })).toBeInViewport();
+  await expect(wrong(page, 'B1:late_mark_after_closure')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('ask-B3:wrong_status')).toHaveAttribute('data-state', 'open');
+  await expect(page.getByRole('button', { name: 'See my letter' })).toBeInViewport();
   await fits(page);
 });
 
 test('on a phone, the next action is on screen without scrolling', async ({ page }) => {
   await openSample(page, 1);
-  await expect(page.getByRole('button', { name: /^Answer 3/ })).toBeInViewport();
+  await expect(page.getByRole('button', { name: 'Confirm 2 findings' })).toBeInViewport();
   await answerAll(page);
   await expect(page.getByRole('button', { name: 'See my letter' }).first()).toBeInViewport();
 });

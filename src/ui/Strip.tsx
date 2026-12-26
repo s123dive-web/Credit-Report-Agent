@@ -3,7 +3,6 @@ import { useState } from 'react';
 import { caseClock } from '../core/cases';
 import { isStale, reportAge } from '../core/clock';
 import { parseDate } from '../core/dates';
-import { isAnswered } from '../core/flow';
 import { routeFor } from '../core/routes';
 import { longDate } from '../i18n';
 import type { StringKey } from '../i18n/en';
@@ -13,11 +12,11 @@ import { countEntries, Icon, reasonFor, whoFor } from './parts';
 const STEPS = ['reading', 'checking', 'asking', 'drafting', 'tracking'] as const;
 type Step = (typeof STEPS)[number];
 
-function currentStep({ route }: AppState): Step {
+function currentStep({ route, analysis }: AppState): Step {
   switch (route.name) {
     case 'check': return 'reading';
-    case 'report': return 'checking';
-    case 'question': return 'asking';
+    case 'report':
+    case 'question': return analysis?.flags.some((f) => f.state !== 'open') ? 'asking' : 'checking';
     case 'tracker': return 'tracking';
     default: return 'drafting';
   }
@@ -60,10 +59,10 @@ function logFor(step: Step, app: AppState): string[] {
       ];
     }
     case 'asking': {
-      const done = analysis.questions.filter((q) => isAnswered(q, session)).length;
+      const done = analysis.flags.filter((f) => f.state !== 'open').length;
       if (!done) return [];
       return [
-        t('log.asked', { done, n: analysis.questions.length }),
+        t('log.asked', { done, n: analysis.flags.length }),
         ...(disputed.length ? [t('log.confirmed', { n: disputed.length })] : []),
         ...(kept ? [t('log.kept', { n: kept })] : []),
       ];
