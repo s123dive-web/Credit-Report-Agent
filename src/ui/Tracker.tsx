@@ -10,7 +10,7 @@ import { bySeriousness } from '../core/routes';
 import { DEMO_DAY } from '../data/samples';
 import { longDate, money } from '../i18n';
 import { useApp } from './app';
-import { ConfirmButton, CopyButton, Disclaimer, downloadFile, Icon, Tile, Title, type IconName } from './parts';
+import { ConfirmButton, CopyButton, copyText, Disclaimer, downloadFile, Icon, reportIsStale, Tile, Title, type IconName } from './parts';
 
 const iso = (day: number) => formatDate(day).split('/').reverse().join('-');
 
@@ -21,11 +21,13 @@ export function Tracker() {
   const { t, lang, go, saved, session, analysis, update, deleteAll, today } = useApp();
   const [deleted, setDeleted] = useState(false);
   const [picked, setPicked] = useState<string | null>(null);
+  const [claiming, setClaiming] = useState<string[]>([]);
+  const [kept, setKept] = useState<Record<string, string | null>>({});
   const cases = [...saved.cases].sort((a, b) =>
     Number(a.fixedOn !== null) - Number(b.fixedOn !== null)
     || bySeriousness({ error_type: a.errorType }, { error_type: b.errorType }));
-  const unsent = session ? analysis!.flags.filter((f) => f.state === 'disputed'
-    && !saved.cases.some((c) => c.id === `${session.run}:${f.key}`)).length : 0;
+  const unsent = session && !reportIsStale(session.report, today(session.sample)) ? analysis!.flags.filter((f) => f.state === 'disputed'
+    && !saved.cases.some((c) => c.id === `${session.run}:${f.key}`)) : [];
   const open = cases.filter((c) => c.fixedOn === null)
     .map((c) => ({ c, clock: caseClock(c, Math.max(today(c.sample), c.filed)) }));
   const all = cases.map((c) => ({ c, clock: caseClock(c, Math.max(today(c.sample), c.filed)) }));
@@ -37,6 +39,26 @@ export function Tracker() {
   const due = cases.reduce((n, c) => n + caseClock(c, Math.max(today(c.sample), c.filed)).amountOwed, 0);
   // One dispute is open at a time: the one chosen, else one whose time is up, else the latest sent.
   const shown = cases.find((c) => c.id === picked) ?? overdue[0]?.c ?? saved.cases.at(-1);
+  // The question sits at the top, so it is answered there: for the dispute on show, else the first whose time is up.
+  const asked = overdue.find((x) => x.c.id === shown?.id) ?? overdue[0];
+  const nextLetter = () => go({ name: 'letter', id: unsent[0]!.key });
+  const edit = (c: Case, change: Partial<Case>) =>
+    update((s) => ({ ...s, cases: s.cases.map((x) => (x.id === c.id ? { ...x, ...change } : x)) }));
+  // A claim the borrower has edited comes back if the case is reopened.
+  const close = (c: Case) => {
+    if (c.claim !== null) setKept((k) => ({ ...k, [c.id]: c.claim }));
+    setPicked(c.id);
+    edit(c, { fixedOn: Math.max(today(c.sample), c.filed), claim: null });
+  };
+  const claim = (c: Case) => {
+    setPicked(c.id);
+    setClaiming((x) => [...x.filter((id) => id !== c.id), c.id]);
+    requestAnimationFrame(() => {
+      const el = document.getElementById('claim');
+      el?.scrollIntoView({ block: 'start' });
+      el?.focus({ preventScroll: true });
+    });
+  };
   const show = (c: Case) => {
     setPicked(c.id);
     // After the new card is on the page. On a phone it sits below the list.
@@ -66,19 +88,25 @@ export function Tracker() {
           <div className="says">
             <h2>{t('tracker.nextStep')}</h2>
             {/* A dispute whose time is up comes before letters still to send. */}
-            {overdue[0] ? (
+            {asked ? (
               <>
-                <p>{t('tracker.nextAsk', { who: overdue[0].c.lender ?? t('details.title') })}</p>
-                <button type="button" className="button primary" onClick={() => show(overdue[0]!.c)}>{t('tracker.nextGo')}<Icon name="next" /></button>
+                <p>{t('tracker.nextAsk', { who: asked.c.lender ?? t('details.title') })}</p>
+                <div className="picks2">
+                  <button type="button" className="pick keep" onClick={() => close(asked.c)}>
+                    <b>{t('tracker.fixedYes')}</b><small>{t('tracker.fixedYesThen')}</small></button>
+                  <button type="button" className="pick dispute" aria-pressed={claiming.includes(asked.c.id) || asked.c.claim !== null}
+                    onClick={() => claim(asked.c)}>
+                    <b>{t('tracker.fixedNo')}</b><small>{t('tracker.fixedNoThen', { amount: money(asked.clock.amountOwed) })}</small></button>
+                </div>
               </>
-            ) : unsent > 0 ? (
+            ) : unsent.length > 0 ? (
               <>
-                <p>{t('tracker.more', { n: unsent })}</p>
-                <button type="button" className="button primary" onClick={() => go({ name: 'result' })}>{t('tracker.moreGo')}<Icon name="next" /></button>
+                <p>{t('tracker.more', { n: unsent.length })}</p>
+                <button type="button" className="button primary" onClick={nextLetter}>{t('tracker.moreGo')}<Icon name="next" /></button>
               </>
             ) : <p>{nextDate === undefined ? t('tracker.nextDone') : t('tracker.nextWait', { date: longDate(lang, nextDate) })}</p>}
-            {overdue[0] && unsent > 0 && (
-              <button type="button" className="link" onClick={() => go({ name: 'result' })}>{t('tracker.more', { n: unsent })} {t('tracker.moreGo')}</button>
+            {asked && unsent.length > 0 && (
+              <button type="button" className="link" onClick={nextLetter}>{t('tracker.more', { n: unsent.length })} {t('tracker.moreGo')}</button>
             )}
           </div>
           <dl className="tiles">
@@ -108,7 +136,8 @@ export function Tracker() {
         <div className={`trackboard${all.length > 1 ? '' : ' single'}`}>
           {/* With one dispute there is nothing to pick from. */}
           {all.length > 1 && <Lanes all={all} shown={shown.id} show={show} />}
-          <CaseCard key={shown.id} c={shown} />
+          <CaseCard key={shown.id} c={shown} claiming={claiming.includes(shown.id)} edit={(x) => edit(shown, x)}
+            close={() => close(shown)} reopen={() => edit(shown, { fixedOn: null, claim: kept[shown.id] ?? null })} />
         </div>
       )}
       {cases.length > 0 && (
@@ -168,30 +197,15 @@ function Lanes({ all, shown, show }: { all: { c: Case; clock: ClockState }[]; sh
   );
 }
 
-function CaseCard({ c }: { c: Case }) {
+function CaseCard({ c, claiming, edit, close, reopen }: {
+  c: Case; claiming: boolean; edit: (x: Partial<Case>) => void; close: () => void; reopen: () => void;
+}) {
   const { t, lang, update, today } = useApp();
   const now = Math.max(today(c.sample), c.filed);
   const clock = caseClock(c, now);
   const late = clock.daysLate > 0;
   const who = c.lender ?? t('details.title');
   const status = statusOf(c, clock);
-  const [closing, setClosing] = useState(false);
-  const [notFixed, setNotFixed] = useState(false);
-  const [fixedOn, setFixedOn] = useState(iso(now));
-  const [error, setError] = useState<string | null>(null);
-  const edit = (change: Partial<Case>) =>
-    update((s) => ({ ...s, cases: s.cases.map((x) => (x.id === c.id ? { ...x, ...change } : x)) }));
-  const close = () => {
-    const day = parseDate(fixedOn);
-    if (day === null || day < c.filed || day > now) return setError(t('tracker.fixedBad'));
-    edit({ fixedOn: day, claim: null });
-    setClosing(false);
-    setError(null);
-  };
-  const openClosing = () => {
-    setFixedOn(iso(now));
-    setClosing(true);
-  };
   return (
     <article className={`card case ${status}`} id="case" tabIndex={-1} data-testid={`case-${c.errorType}`}>
       <div className="casehead">
@@ -202,7 +216,11 @@ function CaseCard({ c }: { c: Case }) {
       </div>
       <p className="quiet">{t('tracker.sentLine', { date: longDate(lang, c.filed), end: longDate(lang, clock.finalDue) })} {t('tracker.ackNote')}</p>
       {c.fixedOn !== null ? (
-        <p className="fixed" role="status"><Icon name="check" />{t('tracker.closedTitle', { date: longDate(lang, c.fixedOn) })} {t('tracker.closedText')}</p>
+        <div className="closing">
+          <p className="fixed" role="status"><Icon name="check" />{t('tracker.closedTitle', { date: longDate(lang, c.fixedOn) })} {t('tracker.closedText')}</p>
+          <FixedOn c={c} now={today(c.sample)} edit={edit} />
+          <button type="button" className="link" onClick={reopen}>{t('tracker.reopen')}</button>
+        </div>
       ) : !late && (
         <div className="clock">
           <Ring clock={clock} />
@@ -219,57 +237,56 @@ function CaseCard({ c }: { c: Case }) {
           <span>{t('tracker.meterMath', { n: clock.daysLate })}</span>
         </div>
       )}
-      {c.fixedOn === null && !closing && (late ? (
-        <div className="stack">
-          <h3>{t('tracker.fixedQ')}</h3>
-          <button type="button" className="choice keep" onClick={openClosing}>
-            <span className="mark"><Icon name="check" /></span>
-            <span><b>{t('tracker.fixedYes')}</b><small>{t('tracker.fixedYesThen')}</small></span><Icon name="next" /></button>
-          <button type="button" className="choice dispute" aria-pressed={notFixed || c.claim !== null} onClick={() => setNotFixed(true)}>
-            <span className="mark"><Icon name="rupee" /></span>
-            <span><b>{t('tracker.fixedNo')}</b><small>{t('tracker.fixedNoThen', { amount: money(clock.amountOwed) })}</small></span><Icon name="next" /></button>
-        </div>
-      ) : (
+      {c.fixedOn === null && !late && (
         <div className="stack">
           <p>{t('tracker.waitText', { date: longDate(lang, now <= clock.lenderDue ? clock.lenderDue : clock.finalDue) })}</p>
           <div className="row wide">
-          <button type="button" className="button plain" onClick={openClosing}><Icon name="check" />{t('tracker.fixedEarly')}</button>
+          <button type="button" className="button plain" onClick={close}><Icon name="check" />{t('tracker.fixedEarly')}</button>
           <button type="button" className="button plain" onClick={() => downloadFile('dispute-dates.ics',
             calendarFile(c, t('tracker.event21', { who }), t('tracker.event30', { who })), 'text/calendar;charset=utf-8')}>
             <Icon name="clock" />{t('tracker.calendar')}</button>
           </div>
           <p className="quiet">{t('tracker.calendarNote')}</p>
         </div>
-      ))}
-      {closing && (
-        <div className="closing">
-          <label><span>{t('tracker.fixedOn')}</span>
-            <input type="date" value={fixedOn} min={iso(c.filed)} max={iso(now)} onChange={(e) => setFixedOn(e.target.value)} /></label>
-          {error && <p className="error" role="alert">{error}</p>}
-          <button type="button" className="button primary" onClick={close}>{t('tracker.save')}</button>
-          <button type="button" className="link" onClick={() => setClosing(false)}>{t('app.cancel')}</button>
-        </div>
       )}
-      {late && !closing && (c.fixedOn !== null || notFixed || c.claim !== null)
-        && <Claim key={String(notFixed)} start={notFixed} c={c} clock={clock} now={now} edit={edit} />}
+      {late && (c.fixedOn !== null || claiming || c.claim !== null) && <Claim c={c} clock={clock} now={now} edit={edit} />}
       <details>
         <summary>{t('tracker.moreOptions')}</summary>
         <h3>{t('tracker.letter')}</h3>
         {[c.letters.lender, c.letters.bureau].filter((x) => x !== null).map((x, i) => (
           <div key={i}><pre lang="en" tabIndex={0}>{x}</pre><CopyButton text={x} /></div>
         ))}
-      {c.fixedOn !== null
-        ? <button type="button" className="link" onClick={() => edit({ fixedOn: null, claim: null })}>{t('tracker.reopen')}</button>
-        : <ConfirmButton label={t('tracker.unsent')} sure={t('tracker.unsentSure')} onConfirm={() =>
-            update((s) => ({ ...s, cases: s.cases.filter((x) => x.id !== c.id) }))} />}
+      {c.fixedOn === null && <ConfirmButton label={t('tracker.unsent')} sure={t('tracker.unsentSure')} onConfirm={() =>
+        update((s) => ({ ...s, cases: s.cases.filter((x) => x.id !== c.id) }))} />}
       </details>
     </article>
   );
 }
 
-function Claim({ c, clock, now, edit, start }: { start: boolean; c: Case; clock: ClockState; now: number; edit: (x: Partial<Case>) => void }) {
+/** One tap closes a case as fixed today. The date can be put right here, and saves itself. */
+function FixedOn({ c, now, edit }: { c: Case; now: number; edit: (x: Partial<Case>) => void }) {
   const { t } = useApp();
-  const [open, setOpen] = useState(start || c.claim !== null);
+  const [value, setValue] = useState(iso(c.fixedOn!));
+  const good = (v: string) => {
+    const day = parseDate(v);
+    return day !== null && day >= c.filed && day <= Math.max(now, c.filed) ? day : null;
+  };
+  return (
+    <>
+      <label><span>{t('tracker.fixedOn')}</span>
+        <input type="date" value={value} min={iso(c.filed)} max={iso(Math.max(now, c.filed))} onChange={(e) => {
+          setValue(e.target.value);
+          const day = good(e.target.value);
+          if (day !== null) edit({ fixedOn: day });
+        }} /></label>
+      {good(value) === null && <p className="error" role="alert">{t('tracker.fixedBad')}</p>}
+    </>
+  );
+}
+
+function Claim({ c, clock, now, edit }: { c: Case; clock: ClockState; now: number; edit: (x: Partial<Case>) => void }) {
+  const { t } = useApp();
+  const [copied, setCopied] = useState<boolean | null>(null);
   const [email, setEmail] = useState(c.route === 'bureau' ? BUREAU_EMAIL : '');
   const built = buildClaim({
     lender: c.lender, accountType: c.accountType, last4: c.last4, sentLetter: c.letters.lender ?? c.letters.bureau ?? '',
@@ -279,30 +296,28 @@ function Claim({ c, clock, now, edit, start }: { start: boolean; c: Case; clock:
   const mail = mailLink(email, { ...built, body });
   const ready = !email.trim() || isEmail(email);
   return (
-    <section className="claim">
+    <section className="claim" id="claim" tabIndex={-1}>
+      <h3>{t('tracker.claimTitle')}</h3>
+      <label><span className="sr">{t('tracker.claimText')}</span>
+        <textarea lang="en" rows={9} value={body} spellCheck={false} data-testid="claim"
+          onChange={(e) => edit({ claim: e.target.value })} /></label>
+      {c.claim !== null && <button type="button" className="link" onClick={() => edit({ claim: null })}>{t('letter.reset')}</button>}
+      <label><span>{t('tracker.claimEmail')}</span>
+        <input type="email" value={email} autoComplete="off" onChange={(e) => setEmail(e.target.value)} /></label>
+      {!ready && <p className="error" role="status">{t('letter.badEmail')}</p>}
+      <a className={`button primary ${ready ? '' : 'off'}`} role="link" aria-disabled={!ready} href={ready ? mail.href : undefined}
+        onClick={() => {
+          if (ready && mail.short) void copyText(body).then(setCopied);
+        }}><Icon name="mail" />{t('letter.openMail')}</a>
+      {mail.short && <p className="note" role="status">{t(copied === null ? 'letter.mailLong' : copied ? 'letter.copied' : 'app.copyFailed')}</p>}
+      <div className="row">
+        <CopyButton text={body} label={t('letter.copyAll')} />
+        <button type="button" className="button plain" onClick={() =>
+          downloadFile('compensation-claim.txt', body, 'text/plain;charset=utf-8')}>{t('app.download')}</button>
+      </div>
+      <Disclaimer />
       <p>{t('tracker.notAuto')}</p>
       <p>{t('tracker.notCovered')}</p>
-      {!open && <button type="button" className="button primary" onClick={() => setOpen(true)}>{t('tracker.claim')}</button>}
-      {open && (
-        <>
-          <h3>{t('tracker.claimTitle')}</h3>
-          <label><span className="sr">{t('tracker.claimText')}</span>
-            <textarea lang="en" rows={16} value={body} spellCheck={false} data-testid="claim"
-              onChange={(e) => edit({ claim: e.target.value })} /></label>
-          {c.claim !== null && <button type="button" className="link" onClick={() => edit({ claim: null })}>{t('letter.reset')}</button>}
-          <div className="row">
-            <CopyButton text={body} label={t('letter.copyAll')} />
-            <button type="button" className="button plain" onClick={() =>
-              downloadFile('compensation-claim.txt', body, 'text/plain;charset=utf-8')}>{t('app.download')}</button>
-          </div>
-          <label><span>{t('tracker.claimEmail')}</span>
-            <input type="email" value={email} autoComplete="off" onChange={(e) => setEmail(e.target.value)} /></label>
-          {!ready && <p className="error" role="status">{t('letter.badEmail')}</p>}
-          {mail.short && <p className="note">{t('letter.mailShort')}</p>}
-          <a className={`button primary ${ready ? '' : 'off'}`} role="link" aria-disabled={!ready} href={ready ? mail.href : undefined}><Icon name="mail" />{t('letter.openMail')}</a>
-          <Disclaimer />
-        </>
-      )}
       <p className="quiet">{t('tracker.ombudsman')}</p>
       <p><a href={OMBUDSMAN_URL} target="_blank" rel="noreferrer noopener">{t('tracker.ombudsmanGo')}</a></p>
     </section>

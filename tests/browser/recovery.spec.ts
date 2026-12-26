@@ -30,6 +30,7 @@ test('the app works when the browser refuses to store anything', async ({ page }
   await answerAll(page);
   await page.getByRole('button', { name: 'See my letter' }).first().click();
   await page.getByRole('button', { name: 'I’ve sent it' }).click();
+  await page.getByRole('button', { name: 'Tracker', exact: true }).click();
   await expect(page.getByTestId('ring')).toBeVisible();
 });
 
@@ -41,6 +42,7 @@ test('two open tabs keep each other’s cases, and a returning visitor lands on 
     await answerAll(p);
     await p.getByRole('button', { name: 'See my letter' }).first().click();
     await p.getByRole('button', { name: 'I’ve sent it' }).click();
+    await p.getByRole('button', { name: 'Tracker', exact: true }).click();
   }
   await expect(page.locator('.lanes button')).toHaveCount(2);
   await expect(other.locator('.lanes button')).toHaveCount(2);
