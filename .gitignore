@@ -1,6 +1,9 @@
 node_modules/
 dist/
 dist-pages/
+dist-cloudflare/
+.wrangler/
+.dev.vars*
 build/
 .env*
 !.env.example

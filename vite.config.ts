@@ -38,9 +38,20 @@ const headersInPage: Plugin = {
   ],
 };
 
+/** Cloudflare serves the built files itself and reads their headers from this file. */
+const headersFile: Plugin = {
+  name: 'headers-file',
+  apply: (_, { mode }) => mode === 'cloudflare',
+  generateBundle() {
+    const lines = Object.entries(SECURITY_HEADERS).map(([k, v]) => `  ${k}: ${v}`);
+    this.emitFile({ type: 'asset', fileName: '_headers',
+      source: ['/*', ...lines, '/assets/*', '  Cache-Control: public, max-age=31536000, immutable', ''].join('\n') });
+  },
+};
+
 export default defineConfig({
   // Relative, so the same files work at the root of a site and under /Credit-Report-Agent/.
   base: './',
-  plugins: [react(), api, headersInPage],
+  plugins: [react(), api, headersInPage, headersFile],
   test: { include: ['tests/{unit,answer-key}/**/*.test.ts'] },
 });

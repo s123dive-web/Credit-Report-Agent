@@ -1,0 +1,12 @@
+// Runs tests/cloudflare/worker.ts in Cloudflare's own local runtime. It is the root wrangler.jsonc without the AI:
+// tests/unit/cloudflare.test.ts checks that the rest stays the same.
+{
+  "name": "credit-report-agent-test",
+  "main": "worker.ts",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": { "directory": "../../dist-cloudflare", "run_worker_first": ["/api/*"] },
+  "durable_objects": { "bindings": [{ "name": "COUNTERS", "class_name": "Counters" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Counters"] }],
+  "send_metrics": false
+}

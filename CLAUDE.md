@@ -21,9 +21,10 @@ A borrower in India uploads a CIBIL report PDF. The app reads it, checks every e
 
 ## Architecture decisions
 
-- React + Vite + TypeScript, mobile first (360 px). Two builds from one codebase (owner's decision, 26 December 2026):
+- React + Vite + TypeScript, mobile first (360 px). Three builds from one codebase (owner's decision, 26 December 2026):
   - Live now: GitHub Pages, free, no login, no AI (`npm run build:pages`, mode `pages`, `src/ai/switch.ts`). Nothing from the report leaves the browser, and the privacy lines say so.
-  - Later: the same app with the AI, served by a small Node server (`server/`) on Firebase App Hosting. Keep it working and tested; turning it on should need settings, not code.
+  - Ready, waiting for the owner's Cloudflare account: the same app with the AI on Cloudflare Workers' Free plan, chosen on 26 December 2026 when the owner asked for a free service (`npm run build:cloudflare`, `wrangler.jsonc`, `cloudflare/`). Cloudflare's own models, so no key and no card; when the day's free allowance is used up the app goes on with rules and standard letters.
+  - Later, with a paid AI key: the same app served by a small Node server (`server/`) on Firebase App Hosting. Keep it working and tested; turning it on should need settings, not code.
 - Deployment is from GitHub only: `verify.yml` publishes each push to `main` after the tests pass. Do not deploy from a command line.
 - All rule checks run in the browser on real values (`src/core/`). No AI in checks, routes, dates, money, questions or the glossary.
 - AI is called only from the backend, with masked text, one account per call, never the personal, contact or employment sections. It may fill unread fields, raise `ask` items and word letters. It can never mark an entry wrong or remove a flag.
@@ -71,8 +72,9 @@ src/store/          localStorage and sessionStorage
 src/i18n/           strings and glossary, one file per language
 src/data/           sample mode; AI wording for sample letters once the owner has run the script
 api/                three fixed tasks; api/_lib holds prompts, checks, limits and the provider adapter
-tests/              unit, answer-key, browser, pages (the GitHub Pages build); live needs the owner's key
-server/             web server for the AI version: built site, security headers, the three tasks
+tests/              unit, answer-key, browser, pages (the GitHub Pages build), cloudflare (in Cloudflare's local runtime); live needs the owner's key
+cloudflare/         the AI version on Cloudflare: the Worker, its free AI models, the daily counters
+server/             web server for the AI version with a paid key: built site, security headers, the three tasks
 scripts/            secret scan, sample letters
 docs/               screenshots, demo script
 ```
@@ -156,7 +158,7 @@ Every screen with a draft shows: "This tool drafts documents for you to review a
 
 ## Requirements checklist and trace
 
-Status `done` means the named tests passed in `npm run verify`. The GitHub Pages build is proved by `tests/pages/pages.spec.ts`. Browser tests are in `tests/browser/`, by number or title; unit tests in `tests/unit/`.
+Status `done` means the named tests passed in `npm run verify`. The GitHub Pages build is proved by `tests/pages/pages.spec.ts`, the Cloudflare one by `tests/cloudflare/cloudflare.spec.ts` and `cloudflare.test.ts`, with a stand-in for the AI. Browser tests are in `tests/browser/`, by number or title; unit tests in `tests/unit/`.
 
 | Item | Proof | Status |
 |---|---|---|
@@ -180,6 +182,6 @@ Status `done` means the named tests passed in `npm run verify`. The GitHub Pages
 
 Screen sizes are proved by `tests/browser/devices.spec.ts` (11 sizes, Chromium only). Safari and real devices are not verified.
 
-The live AI path is not verified: only the owner can run it.
+The live AI path is not verified, on Cloudflare or with a paid key: only the owner can run it.
 
 M18 to M20 are version 2.

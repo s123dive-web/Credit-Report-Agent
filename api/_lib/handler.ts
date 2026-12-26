@@ -107,6 +107,11 @@ export async function run<In, Out>(name: string, task: Task<In, Out>, r: Request
       } catch (e) {
         if (r.signal.aborted) return refuse(499, 'cancelled');
         last = e instanceof AiError ? e.code : (e as Error).name === 'TimeoutError' ? 'timeout' : 'network';
+        // The free allowance is one pot for every model, so nothing more will work today.
+        if (last === 'daily_limit') {
+          log(last, tries);
+          return fail(429, 'limit');
+        }
         // A refused key will be refused again.
         if (last === 'http_401' || last === 'http_403') skipMain = true;
       }

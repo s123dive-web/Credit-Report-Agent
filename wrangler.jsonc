@@ -1,0 +1,16 @@
+// Cloudflare Workers, Free plan: the site, the three AI tasks and the AI itself. No key and no card. See README.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "credit-report-agent",
+  "main": "cloudflare/worker.ts",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "build": { "command": "npm run build:cloudflare" },
+  "assets": { "directory": "dist-cloudflare", "run_worker_first": ["/api/*"] },
+  "ai": { "binding": "AI" },
+  "durable_objects": { "bindings": [{ "name": "COUNTERS", "class_name": "Counters" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Counters"] }],
+  // Settings typed in the Cloudflare dashboard, such as AI_ENABLED, are kept when a new version goes out.
+  "keep_vars": true,
+  "send_metrics": false
+}
