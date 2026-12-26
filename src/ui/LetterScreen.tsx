@@ -11,6 +11,7 @@ import { longDate } from '../i18n';
 import { omit, useApp } from './app';
 import { BackLink } from './Home';
 import { CopyButton, copyText, Disclaimer, downloadFile, Icon, Term, Title, whoFor, reportIsStale } from './parts';
+import { SentNote } from './SentNote';
 import { useWording } from './wording';
 
 const iso = (day: number) => formatDate(day).split('/').reverse().join('-');
@@ -75,7 +76,7 @@ function Draft({ view }: { view: FlagView }) {
       { lender: toLender ? text('lender') : null, bureau: text('bureau') }, filed);
     // Replacing by id means a double tap cannot create a second case.
     update((d) => ({ ...d, cases: [...d.cases.filter((c) => c.id !== caseId), made] }));
-    go(nextUp ? { name: 'letter', id: nextUp.key } : { name: 'tracker' });
+    go(nextUp ? { name: 'letter', id: nextUp.key } : { name: 'tracker' }, false, key);
   };
 
   const pack: [React.ReactNode, string | null][] = [
@@ -128,11 +129,42 @@ function Draft({ view }: { view: FlagView }) {
     <>
       <div className="where"><BackLink onBack={() => go({ name: 'report' })} />
         {analysis!.flags.length > 1 && <button type="button" className="link" onClick={() => go({ name: 'result' })}>{t('letter.all')}</button>}</div>
+      <SentNote />
       <div className="heading">
         <Title>{t('letter.for', { who: whoFor(t, account) })}</Title>
         <p className="quiet">{t(`err.${flag.error_type}`)}</p>
         {mine.length > 1 && <p className="sentcount" role="status">{t('plan.progress', { sent: mine.filter(isSent).length, n: mine.length })}</p>}
       </div>
+      {/* One thing to do at a time, at the top: send it, then say so. The strong button is always the next one. */}
+      {sent ? (
+        <div className="nextbar ready" data-testid="nextbar">
+          <div className="done"><p>{t('letter.already', { date: longDate(lang, sent.filed) })}</p></div>
+          <button type="button" className="button primary" onClick={() => go(nextUp ? { name: 'letter', id: nextUp.key } : { name: 'tracker' })}>
+            {t(nextUp ? 'tracker.moreGo' : 'letter.toTracker')}<Icon name="next" /></button>
+        </div>
+      ) : (
+        <div className="nextbar send" data-testid="nextbar">
+          <div className="done">
+            <p role="status">{opened === 'no' ? t(toLender ? 'letter.step1' : 'letter.step1Bureau')
+              : `${opened === 'copied' ? `${t('letter.copied')} ` : opened === 'failed' ? `${t('app.copyFailed')} ` : ''}${t('letter.step2')}`}</p>
+            {error && <p className="error" role="alert">{error}</p>}
+          </div>
+          <div className="two">
+            {mainMail ? (
+              <a className={`button ${opened === 'no' ? 'primary' : 'plain'} ${mailReady ? '' : 'off'}`} role="link" aria-disabled={!mailReady}
+                href={mailReady ? mainMail.href : undefined}
+                onClick={() => { if (mailReady) openMail(mainMail.short, text('lender')); }}><Icon name="mail" />{t('letter.openMail')}</a>
+            ) : (
+              <a className={`button ${opened === 'no' ? 'primary' : 'plain'}`} href={BUREAU_PORTAL_URL} target="_blank" rel="noreferrer noopener"
+                onClick={() => setOpened('yes')}>{t('letter.openPortal')}<Icon name="out" /></a>
+            )}
+            {/* The second tap of a double tap lands on the next letter's button, and must not count for it. */}
+            <button type="button" className={`button ${opened === 'no' ? 'plain' : 'primary'}`} data-testid="sent"
+              onClick={(e) => { if (e.detail < 2) markSent(); }}>
+              <span>{t(opened === 'no' ? 'letter.sentAlready' : 'letter.sent')}<small>{t('letter.sentThen')}</small></span></button>
+          </div>
+        </div>
+      )}
       {ai === 'failed' && <p className="notice" role="status">{t('letter.template')}</p>}
       <div className="desk">
       <section className="panel read">
@@ -163,33 +195,6 @@ function Draft({ view }: { view: FlagView }) {
       <div className="doing">
       <section className="panel sendall">
       <h2 className="numbered"><span className="num" aria-hidden="true">2</span>{t('letter.send')}</h2>
-      {/* Everything this page needs, always on screen on a phone: send it, then say so. */}
-      <div className="dock pinned">
-        {sent ? (
-          <>
-            <p className="still">{t('letter.already', { date: longDate(lang, sent.filed) })}</p>
-            <button type="button" className="button primary" onClick={() => go(nextUp ? { name: 'letter', id: nextUp.key } : { name: 'tracker' })}>
-              {t(nextUp ? 'tracker.moreGo' : 'app.tracker')}<Icon name="next" /></button>
-          </>
-        ) : (
-          <>
-            {error && <p className="error" role="alert">{error}</p>}
-            <p className="still" role="status">{t(opened === 'copied' ? 'letter.copied' : opened === 'failed' ? 'app.copyFailed' : opened === 'yes' ? 'letter.opened'
-              : mainMail?.short ? 'letter.mailLong' : 'letter.sentText')}</p>
-            <div className="row">
-              {mainMail ? (
-                <a className={`button primary ${mailReady ? '' : 'off'}`} role="link" aria-disabled={!mailReady}
-                  href={mailReady ? mainMail.href : undefined}
-                  onClick={() => { if (mailReady) openMail(mainMail.short, text('lender')); }}><Icon name="mail" />{t('letter.openMail')}</a>
-              ) : (
-                <a className="button primary" href={BUREAU_PORTAL_URL} target="_blank" rel="noreferrer noopener"
-                  onClick={() => setOpened('yes')}>{t('letter.openPortal')}<Icon name="out" /></a>
-              )}
-              <button type="button" className="button plain" data-testid="sent" onClick={markSent}><Icon name="check" />{t('letter.sent')}</button>
-            </div>
-          </>
-        )}
-      </div>
       {toLender && (
         <section className="send">
           <h3>{t('letter.emailLender')}<em>{t('letter.recommended')}</em></h3>
@@ -197,6 +202,7 @@ function Draft({ view }: { view: FlagView }) {
           <label><span>{t('letter.lenderEmail')}</span>
             <input type="email" value={email} autoComplete="off" onChange={(e) => setEmail(e.target.value)} /></label>
           {!mailReady && <p className="error" role="status">{t('letter.badEmail')}</p>}
+          {mainMail?.short && <p className="note">{t('letter.mailLong')}</p>}
         </section>
       )}
       {portal}

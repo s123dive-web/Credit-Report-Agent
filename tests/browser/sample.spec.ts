@@ -49,7 +49,7 @@ test('1. sample 1 from Home to the claim', async ({ page }) => {
   await page.getByText('Other ways to send').click();
   await expect(page.locator('details a[href^="mailto:CIBILinfo@transunion.com"]')).toBeVisible();
   // Sending one letter opens the next, with no list in between.
-  await page.getByRole('button', { name: 'I’ve sent it' }).click();
+  await page.getByRole('button', { name: /^I already sent it/ }).click();
   await expect(page.getByRole('heading', { level: 1 })).toContainText('MALWA');
   await expect(page.getByText('1 of 2 letters sent')).toBeVisible();
   await page.getByRole('button', { name: 'Tracker', exact: true }).click();
@@ -183,9 +183,9 @@ test('10. the sample path works by keyboard alone', async ({ page, browserName }
   await press(/^Yes, I closed it/);
   await page.locator('h1').focus();
   await press(/^Read and send 2 letters/);
-  await press(/^I’ve sent it/);
+  await press(/^I already sent it/);
   await expect(page.getByText('1 of 2 letters sent')).toBeVisible();
-  await press(/^I’ve sent it/);
+  await press(/^I already sent it/);
   await expect(page.getByTestId('ring')).toBeVisible();
   await press(/^Day 31/);
   await press(/^Not yet/);
@@ -430,6 +430,9 @@ test('two letters and a claim take one tap for each decision', async ({ page }) 
   await page.evaluate(() => document.addEventListener('click', (e) => e.preventDefault()));
   await page.getByRole('link', { name: 'Open my mail app' }).first().click();
   expect(await page.evaluate(() => JSON.stringify(localStorage))).not.toContain('KONKAN');
+  // Now the strong button is the next step, and says what it does.
+  await expect(page.getByTestId('nextbar')).toContainText('Did you send it?');
+  await expect(page.locator('.nextbar .button.primary')).toHaveText('Yes, I sent itStart the 30-day count');
   await page.getByTestId('sent').click();
   await page.getByTestId('sent').click();
   await expect(page.locator('.nextstep')).toContainText('Nothing to do now');
@@ -439,6 +442,41 @@ test('two letters and a claim take one tap for each decision', async ({ page }) 
   await expect(page.getByRole('button', { name: 'Not yet' })).toBeInViewport({ ratio: 1 });
   await page.getByRole('button', { name: 'Not yet' }).click();
   await expect(page.locator('.claim a.button.primary')).toBeInViewport({ ratio: 1 });
+});
+
+test('marking a letter as sent says so, says what is next, and can be undone', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await openSample(page, 1);
+  await page.getByRole('button', { name: 'Use the sample borrower’s answers' }).click();
+  await page.getByRole('button', { name: 'Read and send' }).first().click();
+  await expect(page.getByTestId('nextbar')).toContainText('Now email this letter.');
+  await expect(page.locator('.nextbar .button.primary')).toHaveText('Open my mail app');
+  // A double tap counts once.
+  await page.getByTestId('sent').dblclick();
+  const note = page.getByTestId('just-sent');
+  await expect(note).toContainText('Marked as sent: MALWA SMALL FIN BANK');
+  await expect(note).toContainText('30 days end on 25 January 2027.');
+  await expect(note).toContainText('Next: send the letter below.');
+  await expect(note).toBeInViewport({ ratio: 1 });
+  await expect(page.getByText('1 of 2 letters sent')).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('KONKAN');
+  await expect(page.getByTestId('sent')).toBeInViewport({ ratio: 1 });
+  await note.getByRole('button', { name: 'Undo' }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('MALWA');
+  await expect(page.getByText('0 of 2 letters sent')).toBeVisible();
+  await sendAll(page);
+  // After the last one: the tracker, with one thing to do.
+  await expect(note).toContainText('KONKAN');
+  await expect(page.locator('.nextstep')).toContainText('Nothing to do now. Wait for a reply until 16 January 2027.');
+  await expect(page.locator('.button.primary')).toHaveCount(1);
+  const file = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Add the dates to my calendar' }).click();
+  expect((await file).suggestedFilename()).toBe('dispute-dates.ics');
+  await fits(page);
+  // Leaving the page clears the message.
+  await page.getByRole('button', { name: 'Check another report' }).click();
+  await page.goBack();
+  await expect(note).toHaveCount(0);
 });
 
 test('closing a case by mistake can be undone, and an edited claim comes back', async ({ page }) => {

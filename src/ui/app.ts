@@ -47,7 +47,9 @@ export interface AppState {
   /** Today for this report: the real date in India, or the sample's own clock. */
   today(sample: number | null): Day;
   route: Route;
-  go(route: Route, replace?: boolean): void;
+  /** `sent` is the finding whose letter was just marked as sent; the next screen says so. */
+  go: (r: Route, replace?: boolean, sent?: string) => void;
+  justSent: string | null;
   explain(term: TermKey): void;
   deleteAll(): void;
 }
