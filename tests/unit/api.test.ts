@@ -51,6 +51,13 @@ describe('the backend cannot be abused (M8)', () => {
       expect(await code(await send(letter(), { origin }))).toEqual([403, 'origin']);
     }
   });
+  it("goes by the browser's own word on where a request came from", async () => {
+    const from = (site: string, origin: string | null = 'https://app.example') =>
+      send(letter(), { origin, headers: { 'sec-fetch-site': site, host: 'internal.run.example' } });
+    expect((await from('same-origin')).status).toBe(200);
+    for (const site of ['cross-site', 'same-site', 'none']) expect(await code(await from(site))).toEqual([403, 'origin']);
+    for (const origin of [null, 'null']) expect(await code(await from('same-origin', origin))).toEqual([403, 'origin']);
+  });
   it('accepts only POST with JSON', async () => {
     for (const method of ['GET', 'OPTIONS', 'DELETE']) expect(await code(await send(null, { method }))).toEqual([405, 'method']);
     expect(await code(await send(letter(), { headers: { 'content-type': 'text/plain' } }))).toEqual([415, 'content_type']);

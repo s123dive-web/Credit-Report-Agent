@@ -12,10 +12,10 @@ All data in `sample-data/` is made up. Screenshots at phone width are in [`docs/
 
 ```
 npm ci
-npm run dev        # http://localhost:5173
+npm run dev        # http://localhost:5173, or: npm run build && npm start
 ```
 
-Node 22.12 or newer. "Try with a sample report" needs no key and no network. Uploads work without a key too, using the built-in rules only.
+Node 22.12 or a newer 22. "Try with a sample report" needs no key and no network. Uploads work without a key too, using the built-in rules only.
 
 ```
 npm run verify     # types, lint, tests, build, secret scan, browser tests
@@ -55,15 +55,22 @@ Plain code decides everything that matters: which entries look wrong, dates, mon
 
 If the AI is slow, down, switched off or wrong, the app carries on with its rules and template letters, and says so.
 
-## Put it online (Vercel)
+## Put it online (Firebase App Hosting)
 
-1. Merge the working branch into `main`, or choose that branch as the production branch in the project's Git settings.
-2. In Vercel, choose **Add New → Project** and import this repository. The settings come from `vercel.json`.
-3. Press **Deploy**. The link now works in sample mode and with rules-only uploads.
-4. To turn on the AI, open **Settings → Environment Variables** and add the names below. Mark the key as sensitive.
-5. Add **Upstash for Redis** from the Vercel Marketplace and connect it to the project. It adds its own variables. Without it, the daily limits reset whenever a server instance restarts.
-6. Redeploy. Changed settings only reach a new deployment.
-7. **Set a monthly spending limit with your AI provider.** The app has its own limits, but only that one is certain. For Claude it is on the [spend limits page](https://platform.claude.com/settings/spend-limits).
+Deployment is from GitHub only. Firebase watches `main` and puts every change to it online by itself. There is no deploy command, no command-line login and no deploy key.
+
+1. In the [Firebase console](https://console.firebase.google.com/), create a project. Sign in with the Google account that should own it.
+2. Open **Hosting & Serverless → App Hosting** and choose **Get started**. App Hosting needs the pay-as-you-go **Blaze** plan, so Firebase asks for a billing account. Set a budget alert in Google Cloud Billing; an alert warns you but does not stop spending.
+3. Choose a region, then connect GitHub and allow the Firebase app on this repository only.
+4. Set the root directory to `/`, the live branch to `main`, leave automatic rollouts on, and choose **Node.js 22**.
+5. Choose **Finish and deploy**. The address is shown when the rollout ends. Samples and rules-only uploads work now.
+6. To turn on the AI, first create a secret named `AI_API_KEY` in [Secret Manager](https://console.cloud.google.com/security/secret-manager) and paste the key there.
+7. In the App Hosting backend, open **Settings → Environment → Add new**. Add `AI_API_KEY` as type **Secret**, and the other names below as standard variables. Choose **Save and deploy**.
+8. **Set a monthly spending limit with your AI provider.** The app has its own limits, but only that one is certain. For Claude it is on the [spend limits page](https://platform.claude.com/settings/spend-limits).
+
+Firebase does not wait for the tests in GitHub Actions. To keep a failing change off the live site, protect `main` in GitHub (**Settings → Rules**): require a pull request and the `verify` check.
+
+`apphosting.yaml` runs a single server instance, so the daily AI limits are counted in one place. They reset when that instance restarts. For counts that last, create a Redis database at [Upstash](https://upstash.com/) and add its two values, the token as a secret.
 
 | Name | Needed | Meaning |
 |---|---|---|
@@ -72,7 +79,7 @@ If the AI is slow, down, switched off or wrong, the app carries on with its rule
 | `AI_API_KEY` | yes | The secret key |
 | `AI_BASE_URL` | only for `openai-compatible` | For example `https://host/v1`. Must be https |
 | `AI_FALLBACK_PROVIDER`, `AI_FALLBACK_MODEL`, `AI_FALLBACK_API_KEY` | no | A second service, used when the first fails |
-| `AI_ENABLED` | no | `false` switches the AI off for everyone after a redeploy |
+| `AI_ENABLED` | no | `false` switches the AI off for everyone after a new rollout |
 | `AI_DAILY_LIMIT` | no | AI calls a day for the whole site. 3000 if not set |
 | `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` | no | Lasting counters. `KV_REST_API_URL` and `KV_REST_API_TOKEN` work too |
 
@@ -109,7 +116,7 @@ Both cost a small amount of AI usage.
 - Name, date of birth, address, PAN, Aadhaar, phone, email and account numbers are replaced with stand-ins before any text is sent. If the borrower's name cannot be read, nothing is sent.
 - One entry is sent at a time. The personal, contact and employment sections are never sent.
 - What the AI service does see: lender names, loan types, dates, amounts and payment marks.
-- The server stores no report text. It logs only the task, a result code, the number of tries and the time taken. Its counters hold random ids and a scrambled form of the network address, for two days.
+- The server stores no report text. It logs only the task, a result code, the number of tries and the time taken. The hosting service keeps its own request logs, which include network addresses. The app's counters hold random ids and a scrambled form of the network address, for two days.
 - The browser keeps only what a sent dispute needs. A report being worked on is cleared when the tab closes. "Delete my data" removes everything.
 - No accounts, cookies, analytics or outside scripts.
 
@@ -124,7 +131,7 @@ Both cost a small amount of AI usage.
 ## Not verified
 
 - The live AI path, and each provider with a real key.
-- The deployed link on a phone.
+- The deployment on Firebase, and the link on a phone. The build steps were rehearsed in a clean copy, not on Google's servers.
 - The layout of a CIBIL report downloaded today.
 - The address of CIBIL's dispute portal, in `src/config.ts`. It came from a web search and was not opened.
 - Whether an emailed complaint to CIBIL starts the 30-day clock. The app says so, and suggests the portal.

@@ -21,12 +21,13 @@ A borrower in India uploads a CIBIL report PDF. The app reads it, checks every e
 
 ## Architecture decisions
 
-- React + Vite + TypeScript, mobile first (360 px). One small serverless API on Vercel in the same repo.
+- React + Vite + TypeScript, mobile first (360 px). One small Node server (`server/`) serves the built site and the API, on Firebase App Hosting (owner's decision, 26 December 2026; it replaced Vercel).
+- Deployment is from GitHub only: App Hosting deploys every push to `main`. Do not deploy from a command line.
 - All rule checks run in the browser on real values (`src/core/`). No AI in checks, routes, dates, money, questions or the glossary.
 - AI is called only from the backend, with masked text, one account per call, never the personal, contact or employment sections. It may fill unread fields, raise `ask` items and word letters. It can never mark an entry wrong or remove a flag.
 - `null` means the report shows a dash. A field the reader could not read is listed in `account.unread`; a check that needs it is skipped and reported, never guessed.
 - Storage is the browser only. Cases in localStorage, a report in progress in sessionStorage, the token map in memory.
-- `api/` and the `src/core/` files it imports run unbundled on the server: relative imports there end in `.js`.
+- `api/` and the `src/core/` files it imports run unbundled in Node: relative imports there end in `.js`.
 - TypeScript is held below 6.1 because typescript-eslint requires it.
 
 Design choices made where the brief left room:
@@ -50,6 +51,7 @@ src/i18n/           strings and glossary, one file per language
 src/data/           sample mode; AI wording for sample letters once the owner has run the script
 api/                three fixed tasks; api/_lib holds prompts, checks, limits and the provider adapter
 tests/              unit, answer-key, browser; live needs the owner's key
+server/             web server: built site, security headers, the three tasks
 scripts/            secret scan, sample letters
 docs/               screenshots, demo script
 ```
@@ -83,7 +85,7 @@ Status `done` means the named tests passed in `npm run verify`. Browser tests ar
 | M5 Letters say only what was confirmed | `flow-letters.test.ts`; `api.test.ts` "refuses invented facts, law, blame and proof" | done |
 | M6 No disputing true entries | `flow-letters.test.ts` "closes a confirmed-correct entry" | done |
 | M7 Bad uploads handled kindly | `pdf.test.ts`; browser 5, "a locked PDF", 2 (sample 5) | done |
-| M8 Backend cannot be abused | `api.test.ts` "the backend cannot be abused", "daily limits" | done |
+| M8 Backend cannot be abused | `api.test.ts` "the backend cannot be abused", "daily limits"; `server.test.ts` | done |
 | M9 Report text is data | `pdf.test.ts` "is not steered by text written for an AI"; `api.test.ts` "sends the prompt from the server" | done |
 | M10 Nothing sent without a tap | browser 1; the `watch` fixture fails any test that leaves the site | done |
 | M11 No secret in repo, client or logs | `npm run scan:secrets`; `api.test.ts` "logs codes and counts only" | done |

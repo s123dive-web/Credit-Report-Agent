@@ -3,12 +3,8 @@ import { Readable } from 'node:stream';
 import type { ReadableStream } from 'node:stream/web';
 import type { Plugin } from 'vite';
 import { defineConfig } from 'vitest/config';
-import vercel from './vercel.json' with { type: 'json' };
 
-// The preview server sends the same security headers as the live site, so the browser tests run under them.
-const headers = Object.fromEntries(vercel.headers[0]!.headers.map((h) => [h.key, h.value]));
-
-/** `npm run dev` serves the real functions in api/, as Vercel would. */
+/** `npm run dev` serves the real tasks in api/, as server/ does on the live site. */
 const api: Plugin = {
   name: 'local-api',
   configureServer(server) {
@@ -30,6 +26,5 @@ const api: Plugin = {
 
 export default defineConfig({
   plugins: [react(), api],
-  preview: { headers },
   test: { include: ['tests/{unit,answer-key}/**/*.test.ts'] },
 });
