@@ -260,7 +260,7 @@ pre { white-space: pre-wrap; font: inherit; background: var(--paper); padding: v
 .top, .agent ol, .guide, .screen { max-width: var(--wide); padding-inline: max(var(--s4), env(safe-area-inset-left)) max(var(--s4), env(safe-area-inset-right)); }
 .screen { padding-bottom: calc(var(--s6) + env(safe-area-inset-bottom)); }
 .screen.question, .screen.check, .screen.upload, .screen.samples { max-width: 44rem; }
-.button, .count, .picker button, .choices button, .card, .acct { transition: border-color 0.15s, background-color 0.15s, box-shadow 0.15s; }
+.button, .count, .picker button, .choices button, .card, .acct { transition: border-color 0.15s, box-shadow 0.15s; } /* never the background: a button that turns green would show white text on white while it fades */
 .button:active { transform: translateY(1px); }
 .panel, .card, .acct { min-width: 0; background: var(--card); border: 1px solid var(--line); border-radius: 1rem; box-shadow: var(--lift); }
 .panel { padding: var(--s4); display: grid; gap: var(--s3); grid-template-columns: minmax(0, 1fr); align-content: start; }
