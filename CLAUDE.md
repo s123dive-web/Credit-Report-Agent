@@ -80,6 +80,67 @@ docs/               screenshots, demo script
 Data schema: `src/core/types.ts`. API (all POST, JSON, same origin): `/api/read-repair`, `/api/review`, `/api/write-letter`.
 Screens: Home, Sample picker, Upload, Read check, Report (the dashboard), Result, Letter and Send, Tracker, plus the Agent strip on every screen once a report is loaded.
 
+## UI/UX rules (reusable: copy this section into any new project)
+
+The owner's standing rules, each learned from feedback and shipped here. Follow them from the first screen, without being asked. Safety, legal and privacy rules win over them. "Design choices" above says how this app applies them.
+
+**Next step**
+- One main message and one main action per screen, clear within five seconds.
+- The next step is at the top, never the bottom: visible before scrolling, and pinned while scrolling. Pin one bar at a time, and keep its height when its words change.
+- The bar says how far they are ("1 of 3 answered"), the next action, and a quieter way to skip. It turns solid when everything is done.
+- The strong button is always the next thing to do. When the step changes, the strong style moves to the next button.
+- After each action: say what happened, say what comes next, offer Undo, and move on by itself.
+- No dead ends. First visit, in progress, just done, waiting, overdue, failed and finished each have a message and an action. Write these states out before building.
+- Most urgent first: overdue, then ready to do, then waiting, then done. Decide it with plain rules in one place in the code, tested for every state.
+- Never say "wait until" a date that is today or past. Remove a "done" message once the person has moved on.
+
+**Fewer taps**
+- One tap per decision, in place: question, evidence and answers in one card. No screen per question.
+- The chosen answer stays marked and the other button changes it. No "Are you sure?" for what can be undone.
+- One button for all the clear cases, never for those that depend on what only the person knows. For long lists, tap only the exceptions. Optional questions never block.
+- Skip a confirmation screen when nothing is uncertain: show what was understood, with a link to correct it.
+- Open the file picker or mail app straight from its button. Fill in sensible defaults, such as today, that can be changed.
+- Never assume to save a tap: consent, sending, paying and permanent deletion need the person's own tap. Opening the mail app is not sending.
+
+**Words**
+- Buttons say what happens: "Read and send my letter", not "Continue" or "I've sent it". Add a short second line when the result is not obvious.
+- Short, plain sentences with exact numbers and dates, and correct singular and plural. A tap explains any unavoidable term.
+- An error says what happened and what to do, beside its cause. Promise nothing the app cannot do.
+- Put the privacy line next to the button it is about, and keep it true for each version of the app.
+- Every string in every language, with the layout tested in each.
+
+**Landing page**
+- Headline with the problem and the result, one line of explanation, then two buttons: try an example, or use my own. No sign-up to try it.
+- Show a working example that can be answered on the spot. Label it as an example above its content, not underneath.
+
+**Results and dashboards**
+- The verdict in words first, figures second. Real data only: no invented scores, ratings or estimates.
+- What needs attention gets a full card with the reason; what is fine gets one short row. Tap either for details.
+- One item open at a time; show a list to choose from only when there are two or more. Fold away rare actions such as export and delete.
+
+**Look**
+- A few colours with fixed meanings, and named values for colour, spacing and corners. Never colour alone: add an icon or a word.
+- One dark or solid panel per screen, for the main message.
+- Nothing jumps when answering. Motion is short and respects reduced motion. Never fade a button's background while its text colour changes.
+- Take ideas from good apps in the same field; do not copy their design, words or brand.
+
+**Every screen and everyone**
+- Design at 360 px first and add columns only when there is room. Test small phone, phone, phone on its side, foldable closed and open, tablet both ways, laptop, desktop and large monitor.
+- No sideways scroll, no cut-off words, no number split across lines. Pin nothing on a short screen. Unfolding or turning keeps answers and place.
+- Buttons and links at least 48 px high, body text 16 px, helper text 14 px. Only chart and step labels may be 12 px.
+- WCAG 2.2 AA checked by a tool on every screen and language. Works by keyboard alone, and at twice the text size. A new screen opens at its top with focus on its heading.
+
+**When things go wrong**
+- Never a blank screen. Refresh and Back keep the place and the answers, including Back to the first page.
+- Slow work shows progress and can be cancelled. If an outside service fails, the main path still works.
+- A double tap counts once. Undo restores exactly what was there, including edited text. Data saved by an older version still opens.
+
+**How to work**
+- Walk the whole path as a new user on a phone first, and count the taps. When one page is criticised, check every page for the same problem.
+- Photograph every state on a phone, a foldable and a laptop, in each language, and look at the pictures before calling it done. After publishing, walk the live site.
+- Test the behaviour, not only the look: taps per decision, next step visible, nothing moves, each state's message.
+- Say plainly what was not checked. An emulated size is not a real phone.
+
 ## Legal facts
 
 - RBI circular RBI/2023-24/72, 26 October 2023: a complaint must be resolved within 30 calendar days of filing; the lender gets 21, the bureau the remaining 9.
