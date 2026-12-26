@@ -24,7 +24,7 @@ export const empty = (): Saved => ({
   version: DATA_VERSION, lang: 'en', visitor: crypto.randomUUID(), cases: [], jump: {}, unfinishedUpload: false,
 });
 
-/** Version 1 had no `claim` or `jump`. Anything newer than this app is left alone, not guessed at. */
+/** Version 1 had no `claim` or `jump`, and early version 2 no `claimedOn`. Anything newer than this app is left alone, not guessed at. */
 export function migrate(raw: unknown): Saved | null {
   if (!raw || typeof raw !== 'object') return null;
   const d = raw as Partial<Saved>;
@@ -34,7 +34,7 @@ export function migrate(raw: unknown): Saved | null {
   if (!good) return null;
   return {
     ...empty(), ...d, version: DATA_VERSION, lang: d.lang === 'hi' ? 'hi' : 'en', jump: d.jump ?? {},
-    cases: d.cases.map((c) => ({ ...c, fixedOn: c.fixedOn ?? null, claim: c.claim ?? null })),
+    cases: d.cases.map((c) => ({ ...c, fixedOn: c.fixedOn ?? null, claim: c.claim ?? null, claimedOn: c.claimedOn ?? null })),
   };
 }
 

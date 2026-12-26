@@ -31,7 +31,7 @@ const REVIEWED = [
   'tracker.emptyText', 'tracker.sentLine', 'tracker.ackNote', 'tracker.lender', 'tracker.bureau', 'tracker.ringLabel',
   'tracker.meter', 'tracker.meterFinal', 'tracker.meterMath', 'tracker.meterMath_one', 'tracker.notAuto',
   'tracker.notCovered', 'tracker.ombudsman', 'tracker.ombudsmanGo', 'tracker.claimTitle', 'tracker.calendar',
-  'tracker.event21', 'tracker.event30', 'app.disclaimer', 'tracker.of30', 'tracker.lateMoney',
+  'tracker.event21', 'tracker.event30', 'app.disclaimer', 'tracker.of30', 'tracker.lateMoney', 'claim.late', 'claim.late_one',
 ];
 it('makes no legal statement outside the reviewed list', () => {
   const legal = /RBI|ombudsman|circular|compensat|\bowed\b(?!\.)|Rs 100|\b(21|30|60) days|day (21|30)\b|working days|court|legal|time limit|acknowledg|bureau cannot/i;

@@ -141,7 +141,9 @@ export async function tour(page: Page, check: (where: string) => Promise<void>) 
   await check('tracker');
   await page.locator('.nextstep .pick.dispute').click();
   await check('claim');
-  await page.locator('.nextstep .pick.keep').click();
+  await page.getByTestId('claimsent').click();
+  await check('claim sent');
+  await page.locator('.nextstep .pick.keep').first().click();
   await check('closed case');
   await page.locator('.agent li button').first().click();
   await check('agent log');

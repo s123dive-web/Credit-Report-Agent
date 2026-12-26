@@ -71,7 +71,7 @@ test('1. sample 1 from Home to the claim', async ({ page }) => {
   await expect(page.getByTestId('claim')).toHaveValue(/Rs 1,000/);
 
   // One tap closes it as fixed today. The date can be put right, and is checked.
-  await page.getByRole('button', { name: 'Yes, it is fixed' }).click();
+  await page.getByRole('button', { name: 'It has been fixed' }).click();
   await expect(page.getByText('Fixed on 4 February 2027. This case is closed.')).toBeVisible();
   await page.getByLabel('Date it was fixed').fill('2026-12-01');
   await expect(page.getByText('Choose a date between the day you sent it and today.')).toBeVisible();
@@ -479,6 +479,54 @@ test('marking a letter as sent says so, says what is next, and can be undone', a
   await expect(note).toHaveCount(0);
 });
 
+test('the tracker always has a next step, through the claims to the end', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await openSample(page, 1);
+  await page.getByRole('button', { name: 'Use the sample borrower’s answers' }).click();
+  await page.getByRole('button', { name: 'Read and send' }).first().click();
+  await sendAll(page);
+  const step = page.locator('.nextstep');
+  await page.getByRole('button', { name: 'Day 21' }).click();
+  // Never "wait until" a date that is today.
+  await expect(step).toContainText('Wait for a reply until 25 January 2027.');
+  await page.getByRole('button', { name: 'Day 31' }).click();
+  await expect(step).toContainText('Time is up for MALWA');
+  await page.getByRole('button', { name: 'Not yet' }).click();
+  await expect(step).toContainText('Not fixed yet: MALWA SMALL FIN BANK. Your claim for Rs 100 is ready to send.');
+  await expect(page.getByTestId('claimbar')).toBeInViewport({ ratio: 1 });
+  await expect(page.getByTestId('claimbar')).toContainText('Now email this claim.');
+  await page.evaluate(() => document.addEventListener('click', (e) => { if ((e.target as Element).closest('a')) e.preventDefault(); }));
+  await page.getByTestId('claimbar').getByRole('link').click();
+  await expect(page.getByTestId('claimbar')).toContainText('Did you send it?');
+  await page.getByTestId('claimbar').getByRole('button', { name: 'Yes, I sent it' }).click();
+  // It says so, and moves on to the other dispute by itself.
+  const note = page.getByTestId('just-sent');
+  await expect(note).toContainText('Claim marked as sent: MALWA SMALL FIN BANK');
+  await expect(note).toBeInViewport({ ratio: 1 });
+  await expect(step).toContainText('Time is up for KONKAN');
+  await expect(page.locator('.case h2')).toHaveText('KONKAN FINANCE LTD');
+  await expect(step.getByRole('button', { name: 'Not yet' })).toBeInViewport({ ratio: 1 });
+  // A mistake can be undone, and the claim is where it was.
+  await note.getByRole('button', { name: 'Undo' }).click();
+  await expect(page.locator('.case h2')).toHaveText('MALWA SMALL FIN BANK');
+  await page.getByTestId('claimsent').click();
+  // Fixed, but late: the money is still owed.
+  await step.getByRole('button', { name: /^Yes, it is fixed/ }).click();
+  await expect(step).toContainText('Fixed 1 day late: KONKAN FINANCE LTD. Rs 100 is owed to you.');
+  await step.getByRole('button', { name: 'Skip this claim' }).click();
+  await expect(step).toContainText('Claim sent: MALWA SMALL FIN BANK. Wait for a reply');
+  await expect(page.getByText('You sent this claim on 26 January 2027.')).toBeVisible();
+  await fits(page);
+  await page.reload();
+  await expect(page.locator('.lanes').getByText('Claim sent')).toBeVisible();
+  await step.getByRole('button', { name: 'Skip this claim' }).click();
+  await step.getByRole('button', { name: 'It has been fixed' }).click();
+  await expect(step).toContainText('Every case is closed.');
+  await expect(note).toHaveCount(0);
+  await step.getByRole('button', { name: 'Check another report' }).click();
+  await expect(page.locator('.hero')).toBeVisible();
+});
+
 test('closing a case by mistake can be undone, and an edited claim comes back', async ({ page }) => {
   await openSample(page, 1);
   await page.getByRole('button', { name: 'Use the sample borrower’s answers' }).click();
@@ -487,7 +535,7 @@ test('closing a case by mistake can be undone, and an edited claim comes back', 
   await page.getByRole('button', { name: 'Day 31' }).click();
   await page.getByRole('button', { name: 'Not yet' }).click();
   await page.getByTestId('claim').fill('My own words');
-  await page.getByRole('button', { name: 'Yes, it is fixed' }).click();
+  await page.getByRole('button', { name: 'It has been fixed' }).click();
   await expect(page.getByTestId('claim')).not.toHaveValue('My own words');
   await page.getByRole('button', { name: 'Reopen this case' }).click();
   await expect(page.getByTestId('claim')).toHaveValue('My own words');

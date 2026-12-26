@@ -49,18 +49,18 @@ describe('tracker storage', () => {
     expect(save(() => fakeStore({}, 5), empty())).toBe(false);
   });
   it('moves version 1 data up, and does not guess at a newer version', () => {
-    const { fixedOn, claim, ...old } = made;
-    void [fixedOn, claim];
+    const { fixedOn, claim, claimedOn, ...old } = made;
+    void [fixedOn, claim, claimedOn];
     const up = migrate({ version: 1, cases: [old], lang: 'hi', visitor: 'v' })!;
     expect(up).toMatchObject({ version: DATA_VERSION, lang: 'hi', jump: {}, visitor: 'v' });
-    expect(up.cases[0]).toMatchObject({ fixedOn: null, claim: null });
+    expect(up.cases[0]).toMatchObject({ fixedOn: null, claim: null, claimedOn: null });
     expect(migrate({ version: 99, cases: [] })).toBeNull();
   });
 });
 
 describe('a case', () => {
   it('keeps only the allowed fields, and never a full account number', () => {
-    expect(Object.keys(made).sort()).toEqual(['accountType', 'answer', 'claim', 'dateOpened', 'errorType', 'evidence',
+    expect(Object.keys(made).sort()).toEqual(['accountType', 'answer', 'claim', 'claimedOn', 'dateOpened', 'errorType', 'evidence',
       'filed', 'fixedOn', 'id', 'last4', 'lender', 'letters', 'route', 'sample']);
     const full = report.accounts.find((a) => a.ref === flag.account)!.account_number!;
     expect(made.last4).toBe(full.slice(-4));

@@ -22,6 +22,8 @@ export interface Case {
   fixedOn: Day | null;
   /** The claim as last edited, or null while it is still the template. */
   claim: string | null;
+  /** The day the borrower said the claim was sent. `claim` then holds the text as it was sent. */
+  claimedOn: Day | null;
 }
 
 const last4 = (n: string | null) => (n ? n.slice(-4) : null);
@@ -37,7 +39,7 @@ export function makeCase(
     dateOpened: a?.date_opened ?? null, last4: last4(a?.account_number ?? null),
     evidence: evidence.map((e) =>
       (e.field === 'account_number' ? { ...e, value: last4(e.value as string | null) } : e)),
-    answer, letters, filed, fixedOn: null, claim: null,
+    answer, letters, filed, fixedOn: null, claim: null, claimedOn: null,
   };
 }
 
