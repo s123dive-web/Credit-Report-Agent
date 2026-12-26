@@ -9,9 +9,7 @@ test('1. sample 1 from Home to the claim', async ({ page }) => {
   await page.getByRole('button', { name: 'Try with a sample report' }).click();
   await shot(page, '02-samples');
   await page.getByRole('button', { name: /Closed loans still shown/ }).click();
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('I found 3 loans and 1 card. Does that look right?');
-  await shot(page, '03-read-check');
-  await page.getByRole('button', { name: 'Yes, that looks right' }).click();
+  await expect(page.getByText('Step 2 of 5')).toBeVisible();
 
   const verdict = page.getByTestId('verdict');
   await expect(verdict).toHaveText('4 accounts.2 fine1 looks wrong1 to confirm');
@@ -19,6 +17,11 @@ test('1. sample 1 from Home to the claim', async ({ page }) => {
   await verdict.getByRole('button', { name: '1 looks wrong' }).click();
   await expect(page.locator('[data-testid^="card-"]')).toHaveCount(1);
   await expect(page.getByTestId('card-A1')).toHaveAttribute('data-state', 'wrong');
+  // The read check stays one tap away.
+  await page.getByRole('button', { name: 'Correct something I read wrong' }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('I found 3 loans and 1 card. Does that look right?');
+  await shot(page, '03-read-check');
+  await page.getByRole('button', { name: 'Yes, that looks right' }).click();
 
   // Nothing can be drafted before an answer (M4).
   await page.goto('/#/letter/A1%3Abalance_after_closure');
@@ -92,7 +95,6 @@ test('6. Hindi and back on three screens', async ({ page }) => {
   await shot(page, '11-home-hindi');
   await page.locator('.stack .primary').click();
   await page.locator('.picker button').nth(1).click();
-  await page.locator('.dock .primary').click();
   await check();
   await expect(page.getByTestId('verdict')).toContainText('खाते');
   await shot(page, '12-report-hindi');
@@ -131,7 +133,6 @@ test('8. sample mode and the tracker work with the network off', async ({ page, 
   await context.setOffline(true);
   await page.getByRole('button', { name: 'Try with a sample report' }).click();
   await page.locator('.picker button').nth(2).click();
-  await page.getByRole('button', { name: 'Yes, that looks right' }).click();
   await answerAll(page);
   expect(await results(page)).toEqual(expected(3));
   await page.getByRole('button', { name: 'See my letter' }).first().click();
@@ -161,7 +162,6 @@ test('10. the sample path works by keyboard alone', async ({ page, browserName }
   };
   await press(/^Try with a sample/);
   await press(/Closed loans still/);
-  await press(/^Yes, that looks right/);
   await press(/^Answer 4/);
   await press(/^Yes, all correct/);
   await press(/^Yes, all mine/);

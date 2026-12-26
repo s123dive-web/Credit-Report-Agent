@@ -152,7 +152,7 @@ On the GitHub Pages site nothing from the report leaves the browser. The points 
 ## Not verified
 
 - The live AI path, and each provider with a real key.
-- The GitHub Pages link on a phone.
+- Real phones and foldables, and Safari. Screen sizes are tested in Chromium only.
 - The deployment on Firebase. The build steps were rehearsed in a clean copy, not on Google's servers.
 - The layout of a CIBIL report downloaded today.
 - The address of CIBIL's dispute portal, in `src/config.ts`. It came from a web search and was not opened.

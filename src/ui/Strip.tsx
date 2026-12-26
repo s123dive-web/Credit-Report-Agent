@@ -103,6 +103,7 @@ export function Strip() {
           );
         })}
       </ol>
+      <p className="guide"><b>{t('strip.stepOf', { n: now + 1 })}</b> {t(`strip.help.${STEPS[now]!}`)}</p>
       <div id="agent-log" className="log" hidden={!open}>
         {open && (
           <>

@@ -10,18 +10,26 @@ import { bySeriousness } from '../core/routes';
 import { DEMO_DAY } from '../data/samples';
 import { longDate, money } from '../i18n';
 import { useApp } from './app';
-import { ConfirmButton, CopyButton, Disclaimer, downloadFile, Icon, Title } from './parts';
+import { ConfirmButton, CopyButton, Disclaimer, downloadFile, Icon, Tile, Title } from './parts';
 
 const iso = (day: number) => formatDate(day).split('/').reverse().join('-');
 
 export function Tracker() {
-  const { t, go, saved, session, analysis, update, deleteAll } = useApp();
+  const { t, lang, go, saved, session, analysis, update, deleteAll, today } = useApp();
   const [deleted, setDeleted] = useState(false);
   const cases = [...saved.cases].sort((a, b) =>
     Number(a.fixedOn !== null) - Number(b.fixedOn !== null)
     || bySeriousness({ error_type: a.errorType }, { error_type: b.errorType }));
   const unsent = session ? analysis!.flags.filter((f) => f.state === 'disputed'
     && !saved.cases.some((c) => c.id === `${session.run}:${f.key}`)).length : 0;
+  const open = cases.filter((c) => c.fixedOn === null)
+    .map((c) => ({ c, clock: caseClock(c, Math.max(today(c.sample), c.filed)) }));
+  const overdue = open.filter((x) => x.clock.daysLate > 0);
+  // The nearest date still ahead of an open case: the lender's day 21, then day 30.
+  const nextDate = open.filter((x) => !x.clock.daysLate)
+    .map(({ c, clock }) => (Math.max(today(c.sample), c.filed) <= clock.lenderDue ? clock.lenderDue : clock.finalDue))
+    .sort((a, b) => a - b)[0];
+  const due = cases.reduce((n, c) => n + caseClock(c, Math.max(today(c.sample), c.filed)).amountOwed, 0);
   const samples = [...new Set(cases.flatMap((c) => (c.sample === null ? [] : [c.sample])))];
   return (
     <>
@@ -33,6 +41,34 @@ export function Tracker() {
           <p>{t('tracker.emptyText')}</p>
           <button type="button" className="button primary" onClick={() => go({ name: 'samples' })}>{t('home.sample')}</button>
         </section>
+      )}
+      {cases.length > 0 && (
+        <div className="board trackboard">
+          <section className="panel nextstep">
+            <h2>{t('tracker.nextStep')}</h2>
+            {unsent > 0 ? (
+              <>
+                <p>{t('tracker.more', { n: unsent })}</p>
+                <button type="button" className="button primary" onClick={() => go({ name: 'result' })}>{t('tracker.moreGo')}<Icon name="next" /></button>
+              </>
+            ) : overdue[0] ? (
+              <>
+                <p>{t('tracker.nextAsk', { who: overdue[0].c.lender ?? t('details.title') })}</p>
+                <button type="button" className="button primary" onClick={() => {
+                  const card = document.getElementById(`case-${overdue[0]!.c.id}`);
+                  card?.scrollIntoView({ block: 'start' });
+                  card?.focus({ preventScroll: true });
+                }}>{t('tracker.nextGo')}<Icon name="next" /></button>
+              </>
+            ) : <p>{t(open.length ? 'tracker.nextWait' : 'tracker.nextDone')}</p>}
+          </section>
+          <dl className="tiles panel">
+            <Tile label={t('tracker.open')} value={open.length} />
+            <Tile label={t('tracker.fixed')} value={cases.length - open.length} />
+            <Tile label={t('tracker.nextDate')} value={nextDate === undefined ? t('tracker.noDate') : longDate(lang, nextDate)} />
+            <Tile label={t('tracker.lateMoney')} value={money(due)} />
+          </dl>
+        </div>
       )}
       {samples.map((id) => {
         const first = Math.min(...cases.filter((c) => c.sample === id).map((c) => c.filed));
@@ -54,12 +90,6 @@ export function Tracker() {
       <ul className="cards">
         {cases.map((c) => <li key={c.id}><CaseCard c={c} /></li>)}
       </ul>
-      {unsent > 0 && (
-        <div className="notice">
-          <p>{t('tracker.more', { n: unsent })}</p>
-          <button type="button" className="button plain" onClick={() => go({ name: 'result' })}>{t('tracker.moreGo')}</button>
-        </div>
-      )}
       {cases.length > 0 && <p className="quiet">{t('tracker.ackNote')}</p>}
       {cases.length > 0 && (
         <button type="button" className="button plain" onClick={() => go({ name: 'home' })}>{t('tracker.new')}</button>
@@ -67,6 +97,7 @@ export function Tracker() {
       <section className="data">
         <h2>{t('tracker.data')}</h2>
         <p>{t('tracker.dataText')}</p>
+        <div className="row">
         {cases.length > 0 && (
           <button type="button" className="button plain" onClick={() => downloadFile('dispute-tracker.json',
             JSON.stringify({ version: saved.version, exported: formatDate(Math.floor(Date.now() / 86_400_000)), cases: saved.cases }, null, 2),
@@ -76,6 +107,7 @@ export function Tracker() {
           deleteAll();
           setDeleted(true);
         }} />
+        </div>
       </section>
     </>
   );
@@ -105,21 +137,24 @@ function CaseCard({ c }: { c: Case }) {
     setClosing(true);
   };
   return (
-    <article className="card case" data-testid={`case-${c.errorType}`}>
-      {c.sample !== null && <p className="tag">{t('app.sample')} {c.sample}</p>}
-      <h2>{who}</h2>
-      <p>{t(`err.${c.errorType}`)}</p>
-      <p>{t('tracker.sentLine', { date: longDate(lang, c.filed), end: longDate(lang, clock.finalDue) })}</p>
+    <article className="card case" id={`case-${c.id}`} tabIndex={-1} data-testid={`case-${c.errorType}`}>
+      <div className="casehead">
+        <h2>{who}</h2>
+        {c.sample !== null && <span className="tag">{t('app.sample')} {c.sample}</span>}
+        <p>{t(`err.${c.errorType}`)}</p>
+      </div>
+      <p className="quiet">{t('tracker.sentLine', { date: longDate(lang, c.filed), end: longDate(lang, clock.finalDue) })}</p>
       {c.fixedOn !== null ? (
         <p className="fixed" role="status"><Icon name="check" />{t('tracker.closedTitle', { date: longDate(lang, c.fixedOn) })} {t('tracker.closedText')}</p>
       ) : !late && (
-        <>
+        <div className="clock">
           <Ring clock={clock} />
-          <ul className="split">
-            <li className="lender">{t('tracker.lender', { date: longDate(lang, clock.lenderDue) })}</li>
+          <ol className="split">
+            <li className="past">{t('tracker.sentStep', { date: longDate(lang, c.filed) })}</li>
+            <li className={`lender${clock.dayNumber > LENDER_DAYS ? ' past' : ''}`}>{t('tracker.lender', { date: longDate(lang, clock.lenderDue) })}</li>
             <li className="bureau">{t('tracker.bureau', { date: longDate(lang, clock.finalDue) })}</li>
-          </ul>
-        </>
+          </ol>
+        </div>
       )}
       {late && (
         <div className="meter" data-testid="meter">
@@ -128,14 +163,21 @@ function CaseCard({ c }: { c: Case }) {
         </div>
       )}
       {c.fixedOn === null && !closing && (late ? (
-        <div>
+        <div className="stack">
           <h3>{t('tracker.fixedQ')}</h3>
           <div className="row">
             <button type="button" className="button answer" onClick={openClosing}>{t('tracker.fixedYes')}</button>
             <button type="button" className="button answer" aria-pressed={notFixed} onClick={() => setNotFixed(true)}>{t('tracker.fixedNo')}</button>
           </div>
         </div>
-      ) : <button type="button" className="button plain" onClick={openClosing}>{t('tracker.fixedEarly')}</button>)}
+      ) : (
+        <div className="row wide">
+          <button type="button" className="button plain" onClick={openClosing}><Icon name="check" />{t('tracker.fixedEarly')}</button>
+          <button type="button" className="button plain" onClick={() => downloadFile('dispute-dates.ics',
+            calendarFile(c, t('tracker.event21', { who }), t('tracker.event30', { who })), 'text/calendar;charset=utf-8')}>
+            <Icon name="clock" />{t('tracker.calendar')}</button>
+        </div>
+      ))}
       {closing && (
         <div className="closing">
           <label><span>{t('tracker.fixedOn')}</span>
@@ -147,24 +189,18 @@ function CaseCard({ c }: { c: Case }) {
       )}
       {late && !closing && (c.fixedOn !== null || notFixed || c.claim !== null)
         && <Claim c={c} clock={clock} now={now} edit={edit} />}
-      {c.fixedOn === null && !late && (
-        <>
-          <button type="button" className="button plain" onClick={() => downloadFile('dispute-dates.ics',
-            calendarFile(c, t('tracker.event21', { who }), t('tracker.event30', { who })), 'text/calendar;charset=utf-8')}>
-            {t('tracker.calendar')}</button>
-          <p className="quiet">{t('tracker.calendarNote')}</p>
-        </>
-      )}
+      {c.fixedOn === null && !late && !closing && <p className="quiet">{t('tracker.calendarNote')}</p>}
       <details>
-        <summary>{t('tracker.letter')}</summary>
+        <summary>{t('tracker.moreOptions')}</summary>
+        <h3>{t('tracker.letter')}</h3>
         {[c.letters.lender, c.letters.bureau].filter((x) => x !== null).map((x, i) => (
           <div key={i}><pre lang="en" tabIndex={0}>{x}</pre><CopyButton text={x} /></div>
         ))}
-      </details>
       {c.fixedOn !== null
         ? <button type="button" className="link" onClick={() => edit({ fixedOn: null, claim: null })}>{t('tracker.reopen')}</button>
         : <ConfirmButton label={t('tracker.unsent')} sure={t('tracker.unsentSure')} onConfirm={() =>
             update((s) => ({ ...s, cases: s.cases.filter((x) => x.id !== c.id) }))} />}
+      </details>
     </article>
   );
 }

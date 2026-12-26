@@ -37,6 +37,10 @@ Design choices made where the brief left room:
 - Same-seriousness types: the closing-date problems (`balance_after_closure`, `closing_date_before_opening_date`) sort with "closed loans still open".
 - A trailing account suffix means a dash and one or two digits.
 - `Settled` and `Written-off` match inside longer wording too, such as "Post Write-off Settled" (owner approved).
+- A sample opens straight on the dashboard; an upload still stops at the read check first. The check is one tap from the dashboard for both.
+- "Use the sample borrower's answers" is a demo shortcut, sample reports only. It answers only on a tap, and each answer can be changed.
+- Dashboard figures (`src/core/stats.ts`) are sums of what the report shows. The score is shown as reported, with no range, rating or estimate.
+- One layout for every screen: phones first, more columns from 40rem and 60rem, nothing pinned when the screen is short. No inline styles (the security policy blocks them), so charts are SVG.
 - The upload line reads "We don't store your credit report. Its text is sent to an AI service with your personal details hidden." (owner approved; one report takes several calls, so "sent once" was not true). The GitHub Pages build says "Your credit report stays in this browser. This app does not send it anywhere."
 
 ## Folders
@@ -44,7 +48,7 @@ Design choices made where the brief left room:
 ```
 sample-data/        five made-up reports, answer key, generator (do not edit)
 src/config.ts       product name, limits, bureau contacts
-src/core/           types, dates, clock, routes, engine, mask, letters, AI rechecks (no React, no network)
+src/core/           types, dates, clock, routes, engine, dashboard figures, mask, letters, AI rechecks (no React, no network)
 src/pdf/            positional reading and the label parser
 src/ai/             the browser's calls to our own backend
 src/ui/             screens and components
@@ -59,7 +63,7 @@ docs/               screenshots, demo script
 ```
 
 Data schema: `src/core/types.ts`. API (all POST, JSON, same origin): `/api/read-repair`, `/api/review`, `/api/write-letter`.
-Screens: Home, Sample picker, Upload, Read check, Report cards, Questions, Result, Letter and Send, Tracker, plus the Agent strip on every screen once a report is loaded.
+Screens: Home, Sample picker, Upload, Read check, Report (the dashboard), Questions, Result, Letter and Send, Tracker, plus the Agent strip on every screen once a report is loaded.
 
 ## Legal facts
 
@@ -83,7 +87,7 @@ Status `done` means the named tests passed in `npm run verify`. The GitHub Pages
 | M1 Mask before anything leaves the device | `mask.test.ts`; `ai-client.test.ts` "holds nothing personal"; browser 9 | done |
 | M2 Every flag tied to the report | `engine.test.ts` "rejects a flag with no source"; answer-key test | done |
 | M3 Rules recheck the AI | `api.test.ts` "what each task keeps"; `ai-client.test.ts` "repairing a field", "the review can only ask" | done |
-| M4 Nothing disputed without a yes | `flow-letters.test.ts`; browser 1 | done |
+| M4 Nothing disputed without a yes | `flow-letters.test.ts`; `stats.test.ts` "demo answers"; browser 1, "the demo shortcut" | done |
 | M5 Letters say only what was confirmed | `flow-letters.test.ts`; `api.test.ts` "refuses invented facts, law, blame and proof" | done |
 | M6 No disputing true entries | `flow-letters.test.ts` "closes a confirmed-correct entry" | done |
 | M7 Bad uploads handled kindly | `pdf.test.ts`; browser 5, "a locked PDF", 2 (sample 5) | done |
@@ -98,6 +102,8 @@ Status `done` means the named tests passed in `npm run verify`. The GitHub Pages
 | M16 Tap to explain, both languages | `strings.test.ts`; browser "M16" | done |
 | M17 CIBIL only, and says so | browser 1, 5; `pdf.test.ts` | done |
 
-The live AI path and the deployed link are not verified: only the owner can run them.
+Screen sizes are proved by `tests/browser/devices.spec.ts` (11 sizes, Chromium only). Safari and real devices are not verified.
+
+The live AI path is not verified: only the owner can run it.
 
 M18 to M20 are version 2.
