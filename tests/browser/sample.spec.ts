@@ -12,7 +12,8 @@ test('1. sample 1 from Home to the claim', async ({ page }) => {
   await expect(page.getByText('Step 2 of 5')).toBeVisible();
 
   const verdict = page.getByTestId('verdict');
-  await expect(verdict).toHaveText('4 accounts.2 fine1 looks wrong1 to confirm');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('2 of 4 accounts need a look');
+  await expect(verdict).toHaveText('1 looks wrong1 to confirm2 fine');
   await shot(page, '04-report');
   await verdict.getByRole('button', { name: '1 looks wrong' }).click();
   await expect(page.locator('[data-testid^="card-"]')).toHaveCount(1);
@@ -47,6 +48,8 @@ test('1. sample 1 from Home to the claim', async ({ page }) => {
 
   await expect(page.getByTestId('ring')).toHaveAttribute('aria-label', 'Day 0 of 30. 30 days left.');
   await expect(page.getByText('Sent on 26 December 2026. 30 days end on 25 January 2027.')).toBeVisible();
+  // One dispute: nothing to pick from.
+  await expect(page.locator('.lanes')).toHaveCount(0);
   await shot(page, '08-tracker');
   await page.getByRole('button', { name: 'Day 31' }).click();
   await expect(page.getByTestId('meter')).toContainText('Rs 100 owed so far');
@@ -97,7 +100,7 @@ test('6. Hindi and back on three screens', async ({ page }) => {
   await page.locator('.stack .primary').click();
   await page.locator('.picker button').nth(1).click();
   await check();
-  await expect(page.getByTestId('verdict')).toContainText('खाते');
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('खाते');
   await shot(page, '12-report-hindi');
   await page.locator('.dock .primary').click();
   await check();
@@ -225,6 +228,73 @@ test('on a small phone the answers do not cover the question or its evidence', a
   expect(answers.y).toBeGreaterThanOrEqual(strip.y + strip.height);
   expect(proof.y).toBeGreaterThanOrEqual(answers.y + answers.height);
   expect(last.y + last.height).toBeLessThanOrEqual(740);
+});
+
+test('the report leads with what needs a look, and keeps entries that are fine short', async ({ page }) => {
+  await openSample(page, 1);
+  // One main action, pinned on a phone.
+  await expect(page.locator('.button.primary')).toHaveCount(1);
+  await expect(page.locator('.cards .acct')).toHaveCount(2);
+  await expect(page.locator('.cards .acct').first()).toContainText('This looks wrong');
+  const fine = page.locator('.rows .acct');
+  await expect(fine).toHaveCount(2);
+  expect((await fine.first().boundingBox())!.height).toBeLessThan(100);
+  await expect(fine.first().locator('.strip12')).toBeHidden();
+  await fine.first().locator('summary').click();
+  await expect(fine.first().locator('.strip12')).toBeVisible();
+});
+
+test('the mail app opens without an address, and a mistyped one is caught', async ({ page }) => {
+  await openSample(page, 1);
+  await page.getByRole('button', { name: 'Use the sample borrower’s answers' }).click();
+  await page.getByRole('button', { name: 'See my letter' }).first().click();
+  const mail = page.locator('a.button.primary');
+  await expect(mail).toHaveAttribute('href', /^mailto:\?/);
+  await page.getByLabel('Lender’s complaints email').fill('help@konkan');
+  await expect(page.getByText('Check this email address')).toBeVisible();
+  await expect(mail).not.toHaveAttribute('href');
+});
+
+test('a dispute whose time is up comes before letters still to send', async ({ page }) => {
+  await openSample(page, 1);
+  await page.getByRole('button', { name: 'Use the sample borrower’s answers' }).click();
+  await page.getByRole('button', { name: 'See my letter' }).first().click();
+  await page.getByTestId('sent').click();
+  await expect(page.locator('.nextstep .button')).toHaveText('See them');
+  await page.getByRole('button', { name: 'Day 31' }).click();
+  await expect(page.locator('.nextstep .button')).toHaveText('Go to this case');
+  await page.getByRole('button', { name: /^1 more letter is ready to send/ }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('You confirmed 2 errors');
+});
+
+test('the claim opens the mail app without an address, and the header link stays on one line', async ({ page }) => {
+  await openSample(page, 1);
+  await page.getByRole('button', { name: 'Use the sample borrower’s answers' }).click();
+  await page.getByRole('button', { name: 'See my letter' }).first().click();
+  await page.getByTestId('sent').click();
+  await page.getByRole('button', { name: 'Day 31' }).click();
+  await page.getByRole('button', { name: 'Not yet' }).click();
+  const mail = page.locator('.claim a.button.primary');
+  await expect(mail).toHaveAttribute('href', /^mailto:\?/);
+  await page.getByLabel('Email address you used').fill('help@konkan');
+  await expect(mail).not.toHaveAttribute('href');
+  await page.goto('./#/samples');
+  const lines = await page.getByRole('button', { name: 'Tracker', exact: true }).evaluate((e) => {
+    const r = document.createRange();
+    r.selectNodeContents(e);
+    return r.getClientRects().length;
+  });
+  expect(lines).toBe(1);
+});
+
+test('each sample says what is inside, and the count is right', async ({ page }) => {
+  for (const id of [1, 2, 3, 4]) {
+    await page.goto('./#/samples');
+    const card = page.locator('.picker button').nth(id - 1);
+    const n = /(\d+) questions?/.exec(await card.innerText())![1]!;
+    await card.click();
+    await expect(page.getByRole('button', { name: new RegExp(`^Answer ${n} question`) })).toBeVisible();
+  }
 });
 
 test('a problem on Home opens a report that has it', async ({ page }) => {

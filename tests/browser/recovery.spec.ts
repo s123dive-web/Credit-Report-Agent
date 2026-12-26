@@ -47,6 +47,7 @@ test('two open tabs keep each other’s cases, and a returning visitor lands on 
   const back = await context.newPage();
   await back.goto('/');
   await expect(back.locator('.lanes button')).toHaveCount(2);
+  await back.getByText('Your data: export or delete').click();
   await back.getByRole('button', { name: 'Delete my data' }).click();
   await back.getByRole('button', { name: 'Tap again to delete everything' }).click();
   await expect(back.getByText('Everything has been deleted')).toBeVisible();
@@ -69,7 +70,7 @@ test('a correction on the read check changes the findings', async ({ page }) => 
   await page.goto('/#/samples');
   await page.locator('.picker button').first().click();
   await page.getByRole('button', { name: 'Correct something I read wrong' }).click();
-  await page.locator('.card', { hasText: 'KONKAN' }).getByText('Correct this entry').click();
+  await page.locator('.read', { hasText: 'KONKAN' }).locator('summary').first().click();
   await page.getByLabel('Date Closed').fill('31/02/2026');
   await page.getByRole('button', { name: 'Save changes' }).click();
   await expect(page.getByText('Enter dates as DD/MM/YYYY.')).toBeVisible();

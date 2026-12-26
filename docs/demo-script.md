@@ -5,9 +5,9 @@ Follows sample report 1 on a phone-width screen. Open the app in a fresh private
 | Time | On screen | Say |
 |---|---|---|
 | 0:00 | Home | "Anil closed his loan. His credit report still says he owes Rs 38,400, and his next lender will see that. Banks have 30 days to fix a mistake like this, and after that they owe him Rs 100 a day." |
-| 0:20 | Tap **Try with a sample report**, then **Closed loans still shown** | "This agent takes the case from the report to the claim. This is a made-up report, and the app reads CIBIL reports only." |
-| 0:30 | The dashboard: ring, figures, payments chart | "The whole report on one screen: two fine, one looks wrong, one to confirm, and the problems first." |
-| 0:42 | Open the Konkan Finance entry with **See the fields** | "Each flag shows the exact fields it came from. If something was misread, he can correct it." |
+| 0:20 | Tap **Try with a sample report**, then **Closed loans still shown as open** | "This agent takes the case from the report to the claim. This is a made-up report, and the app reads CIBIL reports only." |
+| 0:30 | The dashboard: headline, ring, problem entries first | "The whole report on one screen: two fine, one looks wrong, one to confirm, and the problems first." |
+| 0:42 | Tap the Konkan Finance entry to open its fields | "Each flag shows the exact fields it came from. If something was misread, he can correct it." |
 | 0:55 | Tap **Days Past Due**, close it, switch to Hindi and back | "Any term can be tapped for its meaning, in English or Hindi." |
 | 1:10 | **Answer 3 questions**, choosing the ones marked **Sample answer** | "Each answer says what happens next. Nothing is disputed until he says it is wrong. If an entry is true, it will not write a letter." |
 | 1:35 | **See my letter** for Konkan Finance | "It chooses where the dispute should go and drafts it. Plain code supplies every fact, and nothing goes in that he did not confirm." |

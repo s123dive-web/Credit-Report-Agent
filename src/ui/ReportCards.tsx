@@ -1,4 +1,4 @@
-// The dashboard: one verdict, what happens next, the figures, and every entry one tap from its fields.
+// The dashboard: the verdict and the one next action, what needs a look, then the figures.
 import { useMemo, useState } from 'react';
 import { isStale, reportAge } from '../core/clock';
 import { parseDate } from '../core/dates';
@@ -8,7 +8,7 @@ import type { Account } from '../core/types';
 import { longDate, money, monthInitial, monthLabel } from '../i18n';
 import { useApp } from './app';
 import { BackLink } from './Home';
-import { Donut, fieldNames, Icon, MarkTerms, openState, PaymentStrip, questionFor, reasonFor, STATE_ICON, Step, Term, termFor, Tile, Title, Value } from './parts';
+import { Donut, fieldNames, Icon, MarkTerms, openState, PaymentStrip, questionFor, reasonFor, STATE_ICON, Term, termFor, Tile, Title, Value } from './parts';
 
 const ORDER: CardState[] = ['wrong', 'ask', 'unread', 'fine'];
 
@@ -24,88 +24,77 @@ export function ReportCards() {
   const left = questions.filter((q) => !isAnswered(q, session!));
   const active = filter && counts[filter] ? filter : null;
   const shown = report.accounts.filter((a) => !active || cards[a.ref] === active);
+  const list = [...shown].sort((a, b) => ORDER.indexOf(cards[a.ref]!) - ORDER.indexOf(cards[b.ref]!));
+  const check = counts.wrong + counts.ask + counts.unread;
+  const card = (a: Account) => (
+    <li key={a.ref}><Card account={a} state={cards[a.ref]!} stale={stale} flags={flags.filter((f) => f.flag.account === a.ref)} /></li>
+  );
+  const [look, fine] = [list.filter((a) => cards[a.ref] !== 'fine'), list.filter((a) => cards[a.ref] === 'fine')];
   return (
     <>
-      <BackLink onBack={() => go({ name: sample === null ? 'check' : 'samples' })} />
-      <div className="heading">
-        <Title>{t('report.title')}</Title>
-        <p className="quiet">{day !== null && t('report.dated', { date: longDate(lang, day) })}</p>
+      <div className="where">
+        <BackLink onBack={() => go({ name: sample === null ? 'check' : 'samples' })} />
+        {day !== null && <p className="quiet">{t('report.dated', { date: longDate(lang, day) })}</p>}
       </div>
-      {day === null && <p className="notice warn">{t('report.noDate')}</p>}
-      {stale && (
-        <section className="notice warn" data-testid="stale">
-          <h2>{t('report.staleTitle')}</h2>
-          <p>{t('report.stale', { n: reportAge(day, now) })}</p>
-          <p>{t(flags.length ? 'report.staleFound' : 'report.staleClean')}</p>
-        </section>
-      )}
-      <div className={`board${stale ? ' stale' : ''}`}>
-        <div className="side">
-        <section className="panel overview">
-          <Donut parts={ORDER.map((kind) => ({ kind, n: counts[kind] }))} dim={active}
-            middle={counts.wrong + counts.ask + counts.unread} note={t('dash.toCheck')} />
+      <section className={`focus overview${stale ? ' stale' : ''}`} data-testid={stale ? 'stale' : undefined}>
+        {!stale && <Donut parts={ORDER.map((kind) => ({ kind, n: counts[kind] }))} dim={active} middle={check} note={t('dash.toCheck')} />}
+        <div className="says">
+          <Title>{stale ? t('report.staleTitle') : check ? t('dash.head', { n: check, total: counts.total }) : t('dash.headFine', { n: counts.total })}</Title>
+          {stale && <p>{t('report.stale', { n: reportAge(day, now) })} {t(flags.length ? 'report.staleFound' : 'report.staleClean')}</p>}
           <div className="verdict" role="status" data-testid="verdict">
-            <b>{t('report.verdict', { total: counts.total })}</b>
-            {(['fine', 'wrong', 'ask', 'unread'] as const).filter((s) => counts[s] || s === 'fine').map((s) => (
+            {ORDER.filter((s) => counts[s] || s === 'fine').map((s) => (
               <button key={s} type="button" className={`count ${s}`} aria-pressed={active === s}
                 onClick={() => setFilter(active === s ? null : s)}>
                 <Icon name={STATE_ICON[s]} />{t(`report.${s}`, { n: counts[s] })}
               </button>
             ))}
           </div>
-        </section>
-        {!stale && (
-          <section className="panel plan">
-            <h2>{t('dash.next')}</h2>
-            <ol className="steps">
-              <li><Step n={1} as="h3" state={left.length ? 'now' : 'done'} title={t('dash.plan1')}>
-                <p className="quiet">{left.length ? t('dash.plan1d', { n: left.length }) : t('dash.plan1done')}</p></Step></li>
-              <li><Step n={2} as="h3" state={left.length ? 'next' : 'now'} title={t('dash.plan2')}>
-                <p className="quiet">{t('dash.plan2d')}</p></Step></li>
-              <li><Step n={3} as="h3" title={t('dash.plan3')}><p className="quiet">{t('dash.plan3d')}</p></Step></li>
-            </ol>
-            {sample !== null && left.length > 0 && (
-              <div className="shortcut">
-                <button type="button" className="button plain" onClick={() => {
-                  setSession(sampleAnswers);
-                  go({ name: 'result' });
-                }}>{t('dash.fill')}</button>
-                <p className="quiet">{t('dash.fillNote')}</p>
+        </div>
+        <div className="go">
+          {/* Pinned to the bottom of a phone, beside the headline on a wide screen. */}
+          <div className="dock pinned">
+            {stale ? (
+              <div className="row">
+                <button type="button" className="button primary" onClick={() => go({ name: 'upload' })}>{t('report.uploadFresh')}</button>
+                <button type="button" className="button plain" onClick={() => go({ name: 'samples' })}>{t('report.tryAnother')}</button>
               </div>
+            ) : left.length ? (
+              <button type="button" className="button primary" onClick={() => go({ name: 'question', id: left[0]!.id })}>
+                {t('report.questions', { n: left.length })}<Icon name="next" />
+              </button>
+            ) : (
+              <button type="button" className="button primary" onClick={() => go({ name: 'result' })}>{t('report.toResult')}<Icon name="next" /></button>
             )}
-          </section>
-        )}
-        </div>
-      <section className="entries">
-        <div className="heading">
-          <h2>{t('dash.accounts')}</h2>
-          {active && <button type="button" className="link" onClick={() => setFilter(null)}>{t('report.all')}</button>}
-        </div>
-        {flags.some((f) => f.flag.account === null && f.state !== 'correct') && !active && (
-          <p className="notice inline"><Icon name="cross" /> {t('report.details')}</p>
-        )}
-        <ul className="cards">
-          {[...shown].sort((a, b) => ORDER.indexOf(cards[a.ref]!) - ORDER.indexOf(cards[b.ref]!))
-            .map((a) => <li key={a.ref}><Card account={a} state={cards[a.ref]!} stale={stale} flags={flags.filter((f) => f.flag.account === a.ref)} /></li>)}
-        </ul>
-        <button type="button" className="link" onClick={() => go({ name: 'check' })}>{t('dash.fix')}</button>
-      </section>
-        <Figures stats={stats} />
-        <Payments stats={stats} accounts={report.accounts} />
-      </div>
-      <div className="dock">
-        {stale ? (
-          <div className="row">
-            <button type="button" className="button primary" onClick={() => go({ name: 'upload' })}>{t('report.uploadFresh')}</button>
-            <button type="button" className="button plain" onClick={() => go({ name: 'samples' })}>{t('report.tryAnother')}</button>
           </div>
-        ) : left.length ? (
-          <button type="button" className="button primary" onClick={() => go({ name: 'question', id: left[0]!.id })}>
-            {t('report.questions', { n: left.length })}<Icon name="next" />
-          </button>
-        ) : (
-          <button type="button" className="button primary" onClick={() => go({ name: 'result' })}>{t('report.toResult')}<Icon name="next" /></button>
-        )}
+          {!stale && sample !== null && left.length > 0 && (
+            <div className="shortcut">
+              <button type="button" className="link" onClick={() => {
+                setSession(sampleAnswers);
+                go({ name: 'result' });
+              }}>{t('dash.fill')}</button>
+              <p>{t('dash.fillNote')}</p>
+            </div>
+          )}
+        </div>
+      </section>
+      {day === null && <p className="notice warn">{t('report.noDate')}</p>}
+      <div className="board">
+        <section className="entries">
+          <div className="titlerow">
+            <h2>{t('dash.accounts')}</h2>
+            {active && <button type="button" className="link" onClick={() => setFilter(null)}>{t('report.all')}</button>}
+          </div>
+          {flags.some((f) => f.flag.account === null && f.state !== 'correct') && !active && (
+            <p className="notice inline"><Icon name="person" /> {t('report.details')}</p>
+          )}
+          {look.length > 0 && <ul className="cards">{look.map(card)}</ul>}
+          {fine.length > 0 && <ul className="rows" aria-label={t('card.fine')}>{fine.map(card)}</ul>}
+          <button type="button" className="link" onClick={() => go({ name: 'check' })}>{t('dash.fix')}</button>
+        </section>
+        <div className="numbers">
+          <Figures stats={stats} />
+          <Payments stats={stats} accounts={report.accounts} />
+        </div>
       </div>
     </>
   );
@@ -179,37 +168,40 @@ function Card({ account: a, state, flags, stale }: { account: Account; state: Ca
     return f.state === 'open' ? reason
       : `${reason} ${t(f.state === 'disputed' ? 'card.confirmed' : f.state === 'correct' ? 'card.correct' : 'card.parked')}`;
   });
-  const whole = a.credit_limit ?? a.sanctioned_amount;
-  const share = whole && a.current_balance !== null && a.current_balance <= whole ? a.current_balance / whole : null;
+  const late = flags.flatMap((f) => lateMonths(f.flag));
+  const why = [...lines, ...notes.map((n) => t('card.check', { reason: n.reason })),
+    ...(unread ? [t('card.unreadReason', { fields: fieldNames(lang, unread.fields) })] : [])];
   return (
     <article className={`acct state-${state}`} data-testid={`card-${a.ref}`} data-state={state}>
       <details>
         <summary>
-          <span className="badge"><Icon name={STATE_ICON[state]} />{t(`card.${state}`)}</span>
-          <h3>{a.member_name ?? '–'}</h3>
-          <span className="kind">{a.account_type ?? '–'} · {t(`card.${openState(a)}`)}</span>
-          <span className="amount">{a.current_balance === null ? t('card.noBalance') : t('card.balance', { amount: money(a.current_balance) })}
-            {share !== null && whole !== null && (
-              <small>{t('dash.of', { total: money(whole) })}</small>
-            )}</span>
-          {share !== null && <progress aria-hidden="true" max={1} value={share} />}
-          {lines.map((l) => <span key={l} className="reason">{l}</span>)}
-          {notes.map((n) => <span key={n.reason} className="reason">{t('card.check', { reason: n.reason })}</span>)}
-          {unread && <span className="reason">{t('card.unreadReason', { fields: fieldNames(lang, unread.fields) })}</span>}
-          {!lines.length && !notes.length && !unread && <span className="reason ok">{t('card.fineReason')}</span>}
-          <PaymentStrip account={a} flagged={flags.flatMap((f) => lateMonths(f.flag))} />
-          <span className="open">{t('card.see')}</span>
+          <span className="mark"><Icon name={STATE_ICON[state]} /></span>
+          <span className="id"><h3>{a.member_name ?? '–'}</h3>
+            <span className="kind">{a.account_type ?? '–'} · {t(`card.${openState(a)}`)}</span></span>
+          <span className="amount">{a.current_balance === null ? <small>{t('card.noBalance')}</small>
+            : <><small>{t('card.balanceWord')}</small>{money(a.current_balance)}</>}</span>
+          <span className="more" aria-hidden="true" />
+          {state === 'fine' && !why.length ? <span className="sr">{t('card.fine')}</span> : (
+            <span className="why">
+              <b>{t(`card.${state}`)}</b>
+              {why.map((l) => <span key={l}>{l}</span>)}
+              {late.length > 0 && <PaymentStrip account={a} flagged={late} />}
+            </span>
+          )}
         </summary>
-        <MarkTerms account={a} />
-        <table className="evidence"><tbody>
-          {FIELDS.map((f) => (
-            <tr key={f}><th scope="row"><Term k={termFor(f, a)} /></th>
-              <td>{a.unread?.includes(f) ? t('card.unread') : <Value field={f} value={a[f]} />}</td></tr>
-          ))}
-        </tbody></table>
+        <div className="inside">
+          {!late.length && <PaymentStrip account={a} />}
+          <MarkTerms account={a} />
+          <table className="evidence"><tbody>
+            {FIELDS.map((f) => (
+              <tr key={f}><th scope="row"><Term k={termFor(f, a)} /></th>
+                <td>{a.unread?.includes(f) ? t('card.unread') : <Value field={f} value={a[f]} />}</td></tr>
+            ))}
+          </tbody></table>
+        </div>
       </details>
       {open && (
-        <button type="button" className="button plain act" aria-label={`${t('card.act')}: ${a.member_name ?? '–'}`}
+        <button type="button" className="act" aria-label={`${t('card.act')}: ${a.member_name ?? '–'}`}
           onClick={() => go({ name: 'question', id: questionFor(open) })}>{t('card.act')}<Icon name="next" /></button>
       )}
     </article>

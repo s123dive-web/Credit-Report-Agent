@@ -98,6 +98,7 @@ test('an upload with no connection says what to do', async ({ page, context }) =
 
 test('a button that changes colour is readable from its first frame', async ({ page }) => {
   await page.goto('/#/tracker');
+  await page.getByText('Your data: export or delete').click();
   const [first, settled] = await page.getByRole('button', { name: 'Delete my data' }).evaluate(async (button: HTMLElement) => {
     const look = () => { const c = getComputedStyle(button); return `${c.backgroundColor} ${c.color}`; };
     button.click();

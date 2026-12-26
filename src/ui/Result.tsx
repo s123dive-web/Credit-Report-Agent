@@ -29,15 +29,21 @@ export function Result() {
   };
   return (
     <>
-      <BackLink onBack={() => go({ name: 'report' })} />
-      <Title>{disputed.length ? t('result.errors', { n: disputed.length }) : t('result.none')}</Title>
-      {!disputed.length && <p>{t('result.noneText')}</p>}
-      {disputed.length > 0 && (
-        <div className="panel sending">
-          <p><b>{t('plan.progress', { sent: sentCount, n: disputed.length })}</b></p>
-          <progress max={disputed.length} value={sentCount} aria-hidden="true" />
-          <p className="quiet">{nextUp ? t('plan.lead') : t('dash.plan3d')}</p>
-        </div>
+      <div className="where"><BackLink onBack={() => go({ name: 'report' })} /></div>
+      {disputed.length ? (
+        <section className="focus sending">
+          <Title>{t('result.errors', { n: disputed.length })}</Title>
+          <div className="count-up">
+            <p><b>{t('plan.progress', { sent: sentCount, n: disputed.length })}</b></p>
+            <div className="segs" aria-hidden="true">{disputed.map((f) => <i key={f.key} className={sentOf(f) ? 'done' : ''} />)}</div>
+          </div>
+          <p>{nextUp ? t('plan.lead') : t('dash.plan3d')}</p>
+        </section>
+      ) : (
+        <section className="calm">
+          <span className="mark"><Icon name="check" /></span>
+          <div><Title>{t('result.none')}</Title><p>{t('result.noneText')}</p></div>
+        </section>
       )}
       {open.length > 0 && !stale && (
         <div className="notice">
@@ -52,9 +58,9 @@ export function Result() {
             <li key={f.key} className={`card letterrow${f === nextUp ? ' nextup' : ''}`} data-testid={`result-${f.key}`}>
               <span className="num" aria-hidden="true">{sent ? <Icon name="check" /> : i + 1}</span>
               <div className="what">
-              <h2>{t(`err.${f.flag.error_type}`)}</h2>
-              <p><b>{who(f)}</b></p>
-              <p className="quiet">{t('result.goes', { route: t(`route.${routeFor(f.flag.error_type)}`) })}</p>
+              <h2>{who(f)}</h2>
+              <p>{t(`err.${f.flag.error_type}`)}</p>
+              <p className="quiet goes"><Icon name="mail" />{t('result.goes', { route: t(`route.${routeFor(f.flag.error_type)}`) })}</p>
               {f.flag.error_type === 'not_your_loan' && enquiries.filter((e) => e.linkedAccount === f.flag.account)
                 .map((e) => <p key={e.enquiry.date} className="quiet">{e.enquiry.member_name}, {longDate(lang, e.enquiry.date)}: {t('result.enquiryLinked', { who: who(f) })}</p>)}
               {sent && <p className="sentmark">{t('result.sent', { date: longDate(lang, sent.filed) })}</p>}
@@ -68,12 +74,13 @@ export function Result() {
           );
         })}
       </ol>
+      <div className="others">
       {by('parked').length > 0 && (
-        <section>
+        <section className="panel">
           <h2>{t('result.parked')}</h2>
-          <ul className="cards">
+          <ul className="plainlist">
             {by('parked').map((f) => (
-              <li key={f.key} className="card">
+              <li key={f.key} className="parked">
                 <h3>{who(f)}</h3>
                 <p>{t(`err.${f.flag.error_type}`)}</p>
                 <p>{t(findKey(f))}</p>
@@ -84,7 +91,7 @@ export function Result() {
         </section>
       )}
       {by('correct').length > 0 && (
-        <section>
+        <section className="panel">
           <h2>{t('result.correct')}</h2>
           <p>{t('result.correctText')}</p>
           <ul className="plainlist">
@@ -95,7 +102,7 @@ export function Result() {
         </section>
       )}
       {unknown.length > 0 && (
-        <section>
+        <section className="panel">
           <h2>{t('result.enquiries')}</h2>
           <p>{t('result.enquiriesText')}</p>
           <ul className="plainlist">
@@ -104,12 +111,13 @@ export function Result() {
         </section>
       )}
       {notes.length > 0 && (
-        <section>
+        <section className="panel">
           <h2>{t('result.check')}</h2>
           <p>{t('result.checkText')}</p>
           <ul className="plainlist">{notes.map(({ a, n }, i) => <li key={i}>{a.member_name ?? '–'}: {n.reason}</li>)}</ul>
         </section>
       )}
+      </div>
       {disputed.length > 0 && <Disclaimer />}
     </>
   );
