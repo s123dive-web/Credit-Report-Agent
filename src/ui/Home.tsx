@@ -119,6 +119,8 @@ function Example({ open }: { open: () => void }) {
   const { flag, account } = EXAMPLE;
   return (
     <figure className="example">
+      {/* Read before the lender's name, so nobody takes it for their own loan. */}
+      <figcaption><b>{t('home.example')}</b> {t('home.exampleTry')}</figcaption>
       <div className="entry">
         <p><b>{account.member_name}</b><span>{account.account_type} · {t('card.closed')}</span></p>
         <PaymentStrip account={account} flagged={lateMonths(flag)} />
@@ -138,7 +140,6 @@ function Example({ open }: { open: () => void }) {
         )}
       </div>
       {said && <button type="button" className="button primary" onClick={open}>{t('home.openIt')}<Icon name="next" /></button>}
-      <figcaption>{t('home.example')}</figcaption>
     </figure>
   );
 }

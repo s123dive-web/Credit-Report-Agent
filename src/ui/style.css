@@ -360,7 +360,8 @@ pre { white-space: pre-wrap; font: inherit; background: var(--paper); padding: v
 .after-entry > span:nth-child(2) { flex: 1; display: grid; }
 .after-entry small { font-size: 0.9375rem; color: var(--soft); }
 .after-entry .mark { background: var(--teal-pale); color: var(--teal-dark); }
-.example figcaption { color: #c6d2df; font-size: 0.9375rem; }
+.example figcaption { margin-bottom: calc(-1 * var(--s3)); padding: var(--s2) var(--s4); border-radius: 1.25rem 1.25rem 0 0; background: var(--amber-pale); color: #4f3200; font-size: 0.9375rem; line-height: 1.35; }
+.example figcaption + .entry { border-start-start-radius: 0; border-start-end-radius: 0; }
 .cell.flagged b { outline: 2px solid var(--mark-late); outline-offset: 2px; }
 .try { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s2); }
 .hero .try .button { min-height: var(--tap); font-size: 1rem; padding-inline: var(--s2); color: var(--teal-dark); border-color: var(--teal); background: var(--card); text-wrap: balance; }

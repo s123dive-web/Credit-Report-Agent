@@ -315,6 +315,10 @@ test('Home lets you answer a finding on the spot, and opens its report', async (
   await page.goto('/');
   const hero = page.locator('.example');
   await expect(hero).not.toContainText('Letter drafted');
+  // It says it is an example before it names a lender.
+  const label = hero.getByText('Example, not your report.');
+  await expect(label).toBeVisible();
+  expect((await label.boundingBox())!.y).toBeLessThan((await hero.getByText('COROMANDEL AUTO FIN').first().boundingBox())!.y);
   await hero.getByRole('button', { name: 'No, the report is right' }).click();
   await expect(hero.getByRole('status')).toContainText('No letter');
   await hero.getByRole('button', { name: 'Yes, this is wrong' }).click();
