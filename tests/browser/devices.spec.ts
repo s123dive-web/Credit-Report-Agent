@@ -60,20 +60,20 @@ test('a large amount is never split inside the number', async ({ page }) => {
 test('unfolding the phone in the middle of a question keeps the place and the answers', async ({ page }) => {
   await page.setViewportSize({ width: 411, height: 930 });
   await openSample(page, 2);
-  await page.getByRole('button', { name: /^Answer/ }).click();
-  await page.getByRole('button', { name: 'Yes, all correct' }).click();
-  await page.getByRole('button', { name: 'Yes, all mine' }).click();
+  await page.getByRole('button', { name: /^Answer \d/ }).click();
+  await page.getByRole('button', { name: /^Yes, this is wrong/ }).click();
+  await page.getByRole('button', { name: /^No, I paid on time/ }).click();
   const title = await page.getByRole('heading', { level: 1 }).innerText();
   await page.setViewportSize({ width: 830, height: 910 });
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(title);
   await expect(page.getByText('Question 3 of')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Yes', exact: true })).toBeInViewport();
+  await expect(page.getByRole('button', { name: /^Yes, I repaid it in full/ })).toBeInViewport();
   await fits(page);
 });
 
 test('on a phone, the next action is on screen without scrolling', async ({ page }) => {
   await openSample(page, 1);
-  await expect(page.getByRole('button', { name: /^Answer 4/ })).toBeInViewport();
+  await expect(page.getByRole('button', { name: /^Answer 3/ })).toBeInViewport();
   await answerAll(page);
   await expect(page.getByRole('button', { name: 'See my letter' }).first()).toBeInViewport();
 });
@@ -105,6 +105,12 @@ test('the tracker says what to do next', async ({ page }) => {
   await page.getByRole('button', { name: 'Day 31' }).click();
   await expect(page.locator('.nextstep')).toContainText('Has it been fixed?');
   await expect(page.locator('.tiles')).toContainText('Rs 200');
+  // One dispute is open at a time, and choosing another shows that one.
+  const [first, second] = [page.locator('.lanes button').first(), page.locator('.lanes button').nth(1)];
+  await second.click();
+  await expect(page.locator('.case')).toHaveCount(1);
+  await expect(page.locator('.case h2')).toHaveText(await second.locator('b').innerText());
   await page.getByRole('button', { name: 'Go to this case' }).click();
-  await expect(page.locator('.case').first()).toBeFocused();
+  await expect(page.locator('.case h2')).toHaveText(await first.locator('b').innerText());
+  await expect(page.locator('.case')).toBeFocused();
 });

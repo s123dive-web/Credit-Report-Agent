@@ -25,8 +25,8 @@ export interface FlagView {
   state: FlagState;
 }
 export type Question =
-  | { id: 'details'; kind: 'details' }
-  | { id: 'yours'; kind: 'yours' }
+  /** The borrower's details and list of accounts, on one screen. Its answers are kept as `details` and `yours`. */
+  | { id: 'you'; kind: 'you' }
   | { id: string; kind: 'flag'; flag: Flag }
   | { id: string; kind: 'enquiry'; item: EnquiryQuestion };
 export type CardState = 'fine' | 'wrong' | 'ask' | 'unread';
@@ -74,13 +74,14 @@ export function analyse(p: Progress): Analysis {
   const flags = raw.map((flag) => ({ key: flagKey(flag), flag, state: stateOf(flag, p) }));
   const enquiries = enquiriesToAskAbout(p.report, p.input.notMine);
 
-  const questions: Question[] = [{ id: 'details', kind: 'details' }];
-  if (p.report.accounts.length) questions.push({ id: 'yours', kind: 'yours' });
+  // What looks wrong comes first: it is what the borrower came to settle.
+  const questions: Question[] = [];
   for (const { key, flag } of flags) {
     if (flag.error_type !== 'wrong_personal_details' && flag.error_type !== 'not_your_loan') {
       questions.push({ id: key, kind: 'flag', flag });
     }
   }
+  questions.push({ id: 'you', kind: 'you' });
   for (const item of enquiries) {
     if (item.linkedAccount === null) {
       questions.push({ id: `enquiry:${p.report.enquiries.indexOf(item.enquiry)}`, kind: 'enquiry', item });
@@ -105,6 +106,7 @@ export function analyse(p: Progress): Analysis {
 }
 
 export function isAnswered(q: Question, p: Progress): boolean {
+  if (q.kind === 'you') return p.answers.details !== undefined && (p.answers.yours !== undefined || !p.report.accounts.length);
   const a = p.answers[q.id];
   if (a === undefined) return false;
   return !(q.kind === 'flag' && a === disputeAnswer(q.flag.error_type) && needsMonths(q.flag)

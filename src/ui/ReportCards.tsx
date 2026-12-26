@@ -8,7 +8,7 @@ import type { Account } from '../core/types';
 import { longDate, money, monthInitial, monthLabel } from '../i18n';
 import { useApp } from './app';
 import { BackLink } from './Home';
-import { fieldNames, Icon, MarkTerms, openState, PaymentStrip, reasonFor, STATE_ICON, Step, Term, termFor, Tile, Title, Value } from './parts';
+import { Donut, fieldNames, Icon, MarkTerms, openState, PaymentStrip, questionFor, reasonFor, STATE_ICON, Step, Term, termFor, Tile, Title, Value } from './parts';
 
 const ORDER: CardState[] = ['wrong', 'ask', 'unread', 'fine'];
 
@@ -40,8 +40,10 @@ export function ReportCards() {
         </section>
       )}
       <div className={`board${stale ? ' stale' : ''}`}>
+        <div className="side">
         <section className="panel overview">
-          <Donut counts={counts} active={active} />
+          <Donut parts={ORDER.map((kind) => ({ kind, n: counts[kind] }))} dim={active}
+            middle={counts.wrong + counts.ask + counts.unread} note={t('dash.toCheck')} />
           <div className="verdict" role="status" data-testid="verdict">
             <b>{t('report.verdict', { total: counts.total })}</b>
             {(['fine', 'wrong', 'ask', 'unread'] as const).filter((s) => counts[s] || s === 'fine').map((s) => (
@@ -73,9 +75,7 @@ export function ReportCards() {
             )}
           </section>
         )}
-        <Figures stats={stats} />
-        <Payments stats={stats} accounts={report.accounts} />
-      </div>
+        </div>
       <section className="entries">
         <div className="heading">
           <h2>{t('dash.accounts')}</h2>
@@ -86,10 +86,13 @@ export function ReportCards() {
         )}
         <ul className="cards">
           {[...shown].sort((a, b) => ORDER.indexOf(cards[a.ref]!) - ORDER.indexOf(cards[b.ref]!))
-            .map((a) => <li key={a.ref}><Card account={a} state={cards[a.ref]!} flags={flags.filter((f) => f.flag.account === a.ref)} /></li>)}
+            .map((a) => <li key={a.ref}><Card account={a} state={cards[a.ref]!} stale={stale} flags={flags.filter((f) => f.flag.account === a.ref)} /></li>)}
         </ul>
         <button type="button" className="link" onClick={() => go({ name: 'check' })}>{t('dash.fix')}</button>
       </section>
+        <Figures stats={stats} />
+        <Payments stats={stats} accounts={report.accounts} />
+      </div>
       <div className="dock">
         {stale ? (
           <div className="row">
@@ -105,31 +108,6 @@ export function ReportCards() {
         )}
       </div>
     </>
-  );
-}
-
-/** How the entries split. The counts beside it say the same in words, so this is hidden from screen readers. */
-function Donut({ counts, active }: { counts: Record<CardState | 'total', number>; active: CardState | null }) {
-  const { t } = useApp();
-  const r = 48;
-  const round = 2 * Math.PI * r;
-  const parts = ORDER.filter((s) => counts[s]);
-  const gap = parts.length > 1 ? 4 : 0;
-  const before = (s: CardState) => parts.slice(0, parts.indexOf(s)).reduce((n, x) => n + counts[x], 0);
-  return (
-    <div className="donut" aria-hidden="true">
-      <svg viewBox="0 0 120 120">
-        <g transform="rotate(-90 60 60)">
-          <circle className="base" cx="60" cy="60" r={r} />
-          {parts.map((s) => (
-            <circle key={s} className={`${s}${active && active !== s ? ' dim' : ''}`} cx="60" cy="60" r={r}
-              strokeDasharray={`${(counts[s] / counts.total) * round - gap} ${round}`}
-              strokeDashoffset={-(before(s) / counts.total) * round} />
-          ))}
-        </g>
-      </svg>
-      <span>{counts.wrong + counts.ask + counts.unread}<small>{t('dash.toCheck')}</small></span>
-    </div>
   );
 }
 
@@ -191,8 +169,9 @@ const FIELDS = ['account_number', 'ownership', 'date_opened', 'date_of_last_paym
   'date_reported_and_certified', 'credit_limit', 'sanctioned_amount', 'current_balance', 'amount_overdue',
   'emi_amount', 'credit_facility_status'] as const;
 
-function Card({ account: a, state, flags }: { account: Account; state: CardState; flags: FlagView[] }) {
-  const { t, lang, session, analysis } = useApp();
+function Card({ account: a, state, flags, stale }: { account: Account; state: CardState; flags: FlagView[]; stale: boolean }) {
+  const { t, lang, session, analysis, go } = useApp();
+  const open = stale ? undefined : flags.find((f) => f.state === 'open');
   const unread = analysis!.unreadable.find((u) => u.account === a.ref);
   const notes = session!.aiNotes[a.ref] ?? [];
   const lines = flags.map((f) => {
@@ -229,6 +208,10 @@ function Card({ account: a, state, flags }: { account: Account; state: CardState
           ))}
         </tbody></table>
       </details>
+      {open && (
+        <button type="button" className="button plain act" aria-label={`${t('card.act')}: ${a.member_name ?? '–'}`}
+          onClick={() => go({ name: 'question', id: questionFor(open) })}>{t('card.act')}<Icon name="next" /></button>
+      )}
     </article>
   );
 }

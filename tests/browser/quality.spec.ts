@@ -1,8 +1,12 @@
 import AxeBuilder from '@axe-core/playwright';
 import { answerAll, answerFromKey, expect, file, fits, openSample, shot, test, tour, type Page } from './helpers';
 
+// The whole page is on screen while it is checked, so nothing is skipped or misjudged because a pinned bar covers it.
 async function clean(page: Page, where: string) {
+  const size = page.viewportSize()!;
+  await page.setViewportSize({ ...size, height: Math.max(size.height, await page.evaluate(() => document.documentElement.scrollHeight)) });
   const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
+  await page.setViewportSize(size);
   expect(violations.map((v) => `${where}: ${v.id} ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)).toEqual([]);
 }
 for (const lang of ['en', 'hi'] as const) {
@@ -92,17 +96,16 @@ test('an upload with no connection says what to do', async ({ page, context }) =
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('You confirmed 2 errors');
 });
 
-test('a button that turns green is readable from its first frame', async ({ page }) => {
-  await openSample(page, 2);
-  await page.getByRole('button', { name: /^Answer 5/ }).click();
-  await page.locator('.dock .answer').nth(1).click();
-  const [first, settled] = await page.locator('.details button.plain').first().evaluate(async (edit: HTMLElement) => {
-    const look = () => { const c = getComputedStyle(document.querySelector('.dock .primary')!); return `${c.backgroundColor} ${c.color}`; };
-    edit.click();
+test('a button that changes colour is readable from its first frame', async ({ page }) => {
+  await page.goto('/#/tracker');
+  const [first, settled] = await page.getByRole('button', { name: 'Delete my data' }).evaluate(async (button: HTMLElement) => {
+    const look = () => { const c = getComputedStyle(button); return `${c.backgroundColor} ${c.color}`; };
+    button.click();
     await new Promise((f) => requestAnimationFrame(f));
     const now = look();
     await new Promise((f) => setTimeout(f, 400));
     return [now, look()];
   });
+  await expect(page.getByRole('button', { name: 'Tap again to delete everything' })).toBeVisible();
   expect(first).toBe(settled);
 });

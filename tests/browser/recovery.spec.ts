@@ -42,23 +42,23 @@ test('two open tabs keep each other’s cases, and a returning visitor lands on 
     await p.getByRole('button', { name: 'See my letter' }).first().click();
     await p.getByRole('button', { name: 'I’ve sent it' }).click();
   }
-  await expect(page.locator('.case')).toHaveCount(2);
-  await expect(other.locator('.case')).toHaveCount(2);
+  await expect(page.locator('.lanes button')).toHaveCount(2);
+  await expect(other.locator('.lanes button')).toHaveCount(2);
   const back = await context.newPage();
   await back.goto('/');
-  await expect(back.locator('.case')).toHaveCount(2);
+  await expect(back.locator('.lanes button')).toHaveCount(2);
   await back.getByRole('button', { name: 'Delete my data' }).click();
   await back.getByRole('button', { name: 'Tap again to delete everything' }).click();
   await expect(back.getByText('Everything has been deleted')).toBeVisible();
   await back.reload();
-  await expect(back.locator('.case')).toHaveCount(0);
+  await expect(back.locator('.lanes button')).toHaveCount(0);
 });
 
 test('changing an answer removes the letter', async ({ page }) => {
   await openSample(page, 1);
   await answerAll(page);
-  await page.getByTestId('result-A1:balance_after_closure').getByRole('button', { name: 'Your answer' }).click();
-  await page.getByRole('button', { name: 'No', exact: true }).click();
+  await page.getByTestId('result-A1:balance_after_closure').getByRole('button', { name: 'Change my answer' }).click();
+  await page.getByRole('button', { name: /^No, the report is right/ }).click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('You confirmed 1 error');
   await expect(page.getByText('A correct entry cannot be removed by disputing it')).toBeVisible();
   await page.goto('/#/letter/A1%3Abalance_after_closure');
