@@ -1,4 +1,4 @@
-import { answerAll, expect, openSample, test } from './helpers';
+import { answerAll, expect, openSample, right, test } from './helpers';
 
 test('a damaged tracker can be downloaded, then reset', async ({ page }) => {
   await page.addInitScript(() => {
@@ -59,7 +59,10 @@ test('changing an answer removes the letter', async ({ page }) => {
   await openSample(page, 1);
   await answerAll(page);
   await page.getByTestId('result-A1:balance_after_closure').getByRole('button', { name: 'Change my answer' }).click();
-  await page.getByRole('button', { name: /^No, the report is right/ }).click();
+  // It opens the report at that finding, where the other answer is one tap away.
+  await expect(right(page, 'A1:balance_after_closure')).toBeInViewport();
+  await right(page, 'A1:balance_after_closure').click();
+  await page.locator('.dock .primary').click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('You confirmed 1 error');
   await expect(page.getByText('A correct entry cannot be removed by disputing it')).toBeVisible();
   await page.goto('/#/letter/A1%3Abalance_after_closure');

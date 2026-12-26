@@ -1,4 +1,4 @@
-import { answerAll, expect, expected, fits, openSample, results, shot, test } from './helpers';
+import { answerAll, expect, expected, fits, openSample, results, right, shot, test, wrong } from './helpers';
 
 test('1. sample 1 from Home to the claim', async ({ page }) => {
   await page.goto('/');
@@ -28,10 +28,11 @@ test('1. sample 1 from Home to the claim', async ({ page }) => {
   await page.goto('/#/letter/A1%3Abalance_after_closure');
   await expect(page.getByTestId('letter')).toHaveCount(0);
   await page.goto('/#/report');
-  await page.getByRole('button', { name: /^Answer \d/ }).click();
-  await expect(page.getByText('I write a letter to get it corrected.')).toBeVisible();
+  await expect(page.locator('.pick[aria-pressed="true"]')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Confirm 2 findings' }).click();
+  await expect(wrong(page, 'A1:balance_after_closure')).toContainText('I write a letter');
+  await expect(wrong(page, 'A1:balance_after_closure')).toBeInViewport();
   await shot(page, '05-question');
-  await page.goto('/#/report');
   await answerAll(page);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('You confirmed 2 errors');
   await shot(page, '06-result');
@@ -81,7 +82,7 @@ test('2. sample 5 is clean but too old', async ({ page }) => {
   await openSample(page, 5);
   await expect(page.getByTestId('stale')).toContainText('107 days old');
   await expect(page.getByTestId('stale')).toContainText('I found nothing wrong');
-  await expect(page.getByRole('button', { name: /^Answer \d/ })).toHaveCount(0);
+  await expect(page.locator('.finding, .pick')).toHaveCount(0);
   await expect(page.locator('[data-state="fine"]')).toHaveCount(3);
   await shot(page, '10-stale');
 });
@@ -104,13 +105,13 @@ test('6. Hindi and back on three screens', async ({ page }) => {
   await shot(page, '12-report-hindi');
   await page.locator('.dock .primary').click();
   await check();
-  await page.goto('/#/question/you');
-  await page.locator('.term').first().click();
+  await page.getByTestId('card-details').locator('summary').click();
+  await page.getByTestId('card-details').locator('.term').first().click();
   await expect(page.getByRole('dialog')).toContainText('आपका नाम');
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await page.getByRole('button', { name: 'English' }).click();
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Is anything here wrong?');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('3 of 4 accounts need a look');
   // Remembered on the next visit.
   await page.getByRole('button', { name: 'हिन्दी' }).click();
   await page.goto('/#/home');
@@ -118,19 +119,19 @@ test('6. Hindi and back on three screens', async ({ page }) => {
   await expect(page.locator('html')).toHaveAttribute('lang', 'hi');
 });
 
-test('7. a refresh resumes the same question, and Back works', async ({ page }) => {
+test('7. a refresh keeps the answers, and Back works', async ({ page }) => {
   await openSample(page, 2);
-  await page.getByRole('button', { name: /^Answer \d/ }).click();
-  await page.getByRole('button', { name: /^Yes, this is wrong/ }).click();
-  await page.getByRole('button', { name: /^No, I paid on time/ }).click();
-  await expect(page.getByText('Question 3 of')).toBeVisible();
-  const title = await page.getByRole('heading', { level: 1 }).innerText();
+  await wrong(page, 'B1:late_mark_after_closure').click();
+  await right(page, 'B2:wrong_overdue_mark').click();
   await page.reload();
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText(title);
-  await expect(page.getByText('Question 3 of')).toBeVisible();
+  await expect(wrong(page, 'B1:late_mark_after_closure')).toHaveAttribute('aria-pressed', 'true');
+  await expect(right(page, 'B2:wrong_overdue_mark')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('ask-B3:wrong_status')).toHaveAttribute('data-state', 'open');
+  await expect(page.getByText('1 still to confirm.')).toBeVisible();
+  await page.getByRole('button', { name: 'See my letter' }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('You confirmed 1 error');
   await page.goBack();
-  await expect(page.getByText('Question 2 of')).toBeVisible();
-  await expect(page.locator('.choice[aria-pressed="true"]')).toContainText('No, I paid on time');
+  await expect(wrong(page, 'B1:late_mark_after_closure')).toHaveAttribute('aria-pressed', 'true');
 });
 
 test('8. sample mode and the tracker work with the network off', async ({ page, context }) => {
@@ -167,10 +168,11 @@ test('10. the sample path works by keyboard alone', async ({ page, browserName }
   };
   await press(/^Try with a sample/);
   await press(/Closed loans still/);
-  await press(/^Answer 3/);
-  await press(/^Yes, I closed it/);
+  await press(/^Confirm 2/);
   await press(/^Yes, this is wrong/);
-  await press(/^No, everything is right/);
+  await press(/^Yes, I closed it/);
+  await page.locator('h1').focus();
+  await press(/^See my 2 letters/);
   await press(/^See my letter/);
   await press(/^I’ve sent it/);
   await expect(page.getByTestId('ring')).toBeVisible();
@@ -179,32 +181,116 @@ test('10. the sample path works by keyboard alone', async ({ page, browserName }
   await expect(page.getByTestId('claim')).toBeVisible();
 });
 
-test('every answer says what happens next, and is followed by what it did', async ({ page }) => {
+test('one tap settles a finding on the report, and the other button changes it', async ({ page }) => {
   await openSample(page, 1);
-  await page.getByRole('button', { name: /^Answer 3/ }).click();
-  await expect(page.locator('.choice.dispute')).toContainText('I write a letter to get it corrected.');
-  await expect(page.locator('.choice.keep')).toContainText('I leave it as it is. No letter.');
-  await page.locator('.choice.keep').click();
-  await expect(page.locator('.saved')).toHaveText('MALWA SMALL FIN BANK: Left as it is');
-  await page.getByRole('button', { name: 'Not sure, decide later' }).click();
-  await expect(page.locator('.saved')).toContainText('Set aside');
+  const url = page.url();
+  const key = 'A4:closed_still_open';
+  await expect(wrong(page, key)).toContainText('I write a letter');
+  await expect(right(page, key)).toContainText('No letter');
+  await right(page, key).click();
+  await expect(page.getByTestId(`ask-${key}`)).toHaveAttribute('data-state', 'correct');
+  await expect(page.getByRole('button', { name: /^See my/ })).toHaveCount(0);
+  const before = await page.locator('.cards .acct h3').allInnerTexts();
+  await wrong(page, key).click();
+  await expect(page.getByTestId(`ask-${key}`)).toHaveAttribute('data-state', 'disputed');
+  await expect(right(page, key)).toHaveAttribute('aria-pressed', 'false');
+  // Nothing moved, and it is the same page.
+  expect(await page.locator('.cards .acct h3').allInnerTexts()).toEqual(before);
+  expect(page.url()).toBe(url);
+  await page.getByTestId(`ask-${key}`).getByRole('button', { name: 'Not sure' }).click();
+  await expect(page.getByTestId(`ask-${key}`)).toHaveAttribute('data-state', 'parked');
+  await right(page, 'A1:balance_after_closure').click();
   await page.locator('.dock .primary').click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Nothing to dispute');
 });
 
-test('an account can be marked as not mine from its own question', async ({ page }) => {
+test('from the report to the letters takes one tap a finding, and one more', async ({ page }) => {
+  await openSample(page, 2);
+  let taps = 0;
+  for (const b of await page.locator('.pick.dispute').all()) { await b.click(); taps++; }
+  await page.getByRole('button', { name: 'See my 3 letters' }).click();
+  expect(taps + 1).toBe(4);
+  expect(await results(page)).toEqual(expected(2));
+});
+
+test('one button confirms everything the report itself contradicts, and nothing else', async ({ page }) => {
+  await openSample(page, 4);
+  await page.getByRole('button', { name: /^Yes, all 2 marked/ }).click();
+  const state = (key: string) => page.getByTestId(`ask-${key}`);
+  await expect(state('details:wrong_personal_details')).toHaveAttribute('data-state', 'disputed');
+  await expect(state('D1:closing_date_before_opening_date')).toHaveAttribute('data-state', 'disputed');
+  // Only the borrower knows whether this one was repaid, so it still waits for its own answer.
+  await expect(state('D2:late_update_after_repayment')).toHaveAttribute('data-state', 'open');
+  await expect(page.getByRole('button', { name: /^Yes, all/ })).toHaveCount(0);
+  // One sure finding needs no such button.
   await openSample(page, 1);
-  await page.getByRole('button', { name: 'Answer this: KONKAN' }).click();
-  await page.getByRole('button', { name: 'This account is not mine' }).click();
-  for (let i = 0; i < 4 && !page.url().includes('#/result'); i++) {
-    const url = page.url();
-    if (url.endsWith('/you')) {
-      await expect(page.locator('.choices button').first()).toContainText('Not mine');
-      await page.locator('.dock .primary').click();
-    } else await page.locator('.choice.keep').click();
-    await expect(page).not.toHaveURL(url);
-  }
+  await expect(page.locator('.finding')).toHaveCount(2);
+  await expect(page.getByRole('button', { name: /^Yes, all/ })).toHaveCount(0);
+});
+
+test('an account can be marked as not mine, and taken back', async ({ page }) => {
+  await openSample(page, 1);
+  await page.getByTestId('card-A1').getByRole('button', { name: 'Not my account' }).click();
+  await expect(wrong(page, 'A1:not_your_loan')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('card-A1').locator('.finding')).toHaveCount(1);
+  await expect(wrong(page, 'A1:not_your_loan')).toBeInViewport();
+  await right(page, 'A1:not_your_loan').click();
+  // Mine after all: what was found in it is asked again, and nothing was answered for the borrower.
+  await expect(page.getByTestId('ask-A1:balance_after_closure')).toHaveAttribute('data-state', 'open');
+  await page.getByTestId('card-A1').getByRole('button', { name: 'Not my account' }).click();
+  await right(page, 'A4:closed_still_open').click();
+  await page.locator('.dock .primary').click();
   expect(await results(page)).toEqual(['A1:not_your_loan']);
+});
+
+test('marking one account as not mine does not answer for another', async ({ page }) => {
+  await openSample(page, 3);
+  await page.getByTestId('card-C2').getByRole('button', { name: 'Not my account' }).click();
+  await expect(page.getByTestId('ask-C2:not_your_loan')).toHaveAttribute('data-state', 'disputed');
+  await expect(page.getByTestId('ask-C3:not_your_loan')).toHaveAttribute('data-state', 'open');
+});
+
+test('several late months take one tap, or can be picked', async ({ page }) => {
+  await openSample(page, 2);
+  await page.evaluate(() => {
+    const s = JSON.parse(sessionStorage.getItem('crda:session')!) as { report: { accounts: { ref: string; payment_history: Record<string, string> }[] } };
+    s.report.accounts.find((a) => a.ref === 'B2')!.payment_history['2026-04'] = '060';
+    sessionStorage.setItem('crda:session', JSON.stringify(s));
+  });
+  await page.reload();
+  const key = 'B2:wrong_overdue_mark';
+  const ask = page.getByTestId(`ask-${key}`);
+  await expect(ask).toContainText('Marked late in March 2026, April 2026.');
+  await wrong(page, key).click();
+  await expect(ask).toHaveAttribute('data-state', 'disputed');
+  await ask.getByRole('button', { name: 'Only some months are wrong' }).click();
+  await expect(ask.getByRole('button', { name: 'Tap the wrong months first' })).toBeDisabled();
+  await ask.getByRole('button', { name: /April 2026/ }).click();
+  await ask.getByRole('button', { name: '1 month is wrong' }).click();
+  await expect(wrong(page, key)).toContainText('1 month is wrong');
+  await page.goto('/#/letter/B2%3Awrong_overdue_mark');
+  await expect(page.getByTestId('letter').first()).toHaveValue(/April 2026/);
+  await expect(page.getByTestId('letter').first()).not.toHaveValue(/March 2026/);
+});
+
+test('a wrong detail is typed in once, and can be undone', async ({ page }) => {
+  await openSample(page, 1);
+  const card = page.getByTestId('card-details');
+  await card.locator('summary').click();
+  await card.getByRole('button', { name: 'This is wrong: Name' }).click();
+  await card.getByRole('button', { name: 'Write a letter to correct this' }).click();
+  await expect(card.getByRole('alert')).toContainText('Type the correct value');
+  // Only the capitals differ, so the report is not wrong.
+  await card.locator('input').fill('anil r deshmukh');
+  await card.getByRole('button', { name: 'Write a letter to correct this' }).click();
+  await expect(card.getByRole('alert')).toBeVisible();
+  await card.locator('input').fill('Anil Deshmukh');
+  await card.getByRole('button', { name: 'Write a letter to correct this' }).click();
+  await expect(page.getByTestId('ask-details:wrong_personal_details')).toHaveAttribute('data-state', 'disputed');
+  await expect(card).toContainText('Anil Deshmukh');
+  await card.locator('summary').click();
+  await card.getByRole('button', { name: 'It is right after all: Name' }).click();
+  await expect(page.getByTestId('ask-details:wrong_personal_details')).toHaveCount(0);
 });
 
 test('Home lets you answer a finding on the spot, and opens its report', async ({ page }) => {
@@ -212,22 +298,27 @@ test('Home lets you answer a finding on the spot, and opens its report', async (
   const hero = page.locator('.example');
   await expect(hero).not.toContainText('Letter drafted');
   await hero.getByRole('button', { name: 'No, the report is right' }).click();
-  await expect(hero.getByRole('status')).toContainText('No letter.');
+  await expect(hero.getByRole('status')).toContainText('No letter');
   await hero.getByRole('button', { name: 'Yes, this is wrong' }).click();
   await expect(hero.getByRole('status')).toContainText('Letter drafted');
   await hero.getByRole('button', { name: 'Open this whole report' }).click();
   await expect(page.getByTestId('verdict')).toBeVisible();
 });
 
-test('on a small phone the answers do not cover the question or its evidence', async ({ page }) => {
-  await openSample(page, 2);
-  await page.getByRole('button', { name: /^Answer \d/ }).click();
-  const box = async (css: string) => (await page.locator(css).first().boundingBox())!;
-  const [title, strip, answers, last, proof] = [await box('h1'), await box('.asking .strip12'), await box('.answers'), await box('.choice.keep'), await box('.proof')];
-  expect(strip.y).toBeGreaterThanOrEqual(title.y + title.height);
-  expect(answers.y).toBeGreaterThanOrEqual(strip.y + strip.height);
-  expect(proof.y).toBeGreaterThanOrEqual(answers.y + answers.height);
-  expect(last.y + last.height).toBeLessThanOrEqual(740);
+test('on a small phone a finding, its evidence and both answers are on screen together', async ({ page }) => {
+  for (const [id, keys] of [[1, ['A1:balance_after_closure', 'A4:closed_still_open']], [2, ['B1:late_mark_after_closure', 'B2:wrong_overdue_mark', 'B3:wrong_status']]] as const) {
+    await openSample(page, id);
+    for (const key of keys) {
+      const finding = page.getByTestId(`ask-${key}`);
+      await finding.evaluate((e) => e.scrollIntoView({ block: 'start' }));
+      const box = async (css: string) => (await finding.locator(css).first().boundingBox())!;
+      const [title, proof, yes, no, bar] = [await box('h4'), await box('.strip12, .facts2'), await box('.pick.dispute'), await box('.pick.keep'), (await page.locator('.dock').boundingBox())!];
+      expect(title.y).toBeGreaterThanOrEqual(0);
+      expect(proof.y).toBeGreaterThanOrEqual(title.y + title.height);
+      expect(yes.y).toBeGreaterThanOrEqual(proof.y + proof.height);
+      expect(Math.max(yes.y + yes.height, no.y + no.height)).toBeLessThanOrEqual(bar.y);
+    }
+  }
 });
 
 test('the report leads with what needs a look, and keeps entries that are fine short', async ({ page }) => {
@@ -237,7 +328,9 @@ test('the report leads with what needs a look, and keeps entries that are fine s
   await expect(page.locator('.cards .acct')).toHaveCount(2);
   await expect(page.locator('.cards .acct').first()).toContainText('This looks wrong');
   const fine = page.locator('.rows .acct');
-  await expect(fine).toHaveCount(2);
+  // Two entries, and the borrower's own details.
+  await expect(fine).toHaveCount(3);
+  await expect(fine.last()).toContainText('Your personal details');
   expect((await fine.first().boundingBox())!.height).toBeLessThan(100);
   await expect(fine.first().locator('.strip12')).toBeHidden();
   await fine.first().locator('summary').click();
@@ -291,9 +384,9 @@ test('each sample says what is inside, and the count is right', async ({ page })
   for (const id of [1, 2, 3, 4]) {
     await page.goto('./#/samples');
     const card = page.locator('.picker button').nth(id - 1);
-    const n = /(\d+) questions?/.exec(await card.innerText())![1]!;
+    const n = /(\d+) to confirm/.exec(await card.innerText())![1]!;
     await card.click();
-    await expect(page.getByRole('button', { name: new RegExp(`^Answer ${n} question`) })).toBeVisible();
+    await expect(page.getByRole('button', { name: new RegExp(`^Confirm ${n} finding`) })).toBeVisible();
   }
 });
 
@@ -301,5 +394,5 @@ test('a problem on Home opens a report that has it', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: /^A duplicate and a stranger/ }).click();
   await expect(page.getByTestId('verdict')).toBeVisible();
-  await expect(page.locator('[data-testid^="card-"]', { hasText: 'Answer this' })).not.toHaveCount(0);
+  await expect(page.locator('[data-testid^="card-"]', { has: page.locator('.pick') })).not.toHaveCount(0);
 });

@@ -12,9 +12,9 @@ export interface AiNote {
 export interface Progress {
   report: Report;
   input: BorrowerInput;
-  /** Keyed by question id. */
+  /** Keyed by flag key, or by enquiry id. */
   answers: Record<string, Answer>;
-  /** Which late months the borrower says are wrong, keyed by question id. */
+  /** Which late months the borrower says are wrong, keyed by flag key. */
   months: Record<string, string[]>;
   aiNotes: Record<string, AiNote[]>;
 }
@@ -24,18 +24,18 @@ export interface FlagView {
   flag: Flag;
   state: FlagState;
 }
-export type Question =
-  /** The borrower's details and list of accounts, on one screen. Its answers are kept as `details` and `yours`. */
-  | { id: 'you'; kind: 'you' }
-  | { id: string; kind: 'flag'; flag: Flag }
-  | { id: string; kind: 'enquiry'; item: EnquiryQuestion };
+/** An enquiry with no account behind it. Answering is optional: it never becomes a letter. */
+export interface UnknownEnquiry {
+  id: string;
+  item: EnquiryQuestion;
+}
 export type CardState = 'fine' | 'wrong' | 'ask' | 'unread';
 
 export interface Analysis {
   flags: FlagView[];
   unreadable: Unreadable[];
   enquiries: EnquiryQuestion[];
-  questions: Question[];
+  unknown: UnknownEnquiry[];
   cards: Record<string, CardState>;
   counts: Record<CardState | 'total', number>;
 }
@@ -52,14 +52,6 @@ export const lateMonths = (f: Flag): string[] =>
 export const needsMonths = (f: Flag): boolean => f.error_type === 'wrong_overdue_mark' && lateMonths(f).length > 1;
 
 function stateOf(f: Flag, p: Progress): FlagState {
-  if (f.error_type === 'wrong_personal_details') {
-    const a = p.answers.details;
-    return a === undefined ? 'open' : a === 'no' ? 'disputed' : 'parked';
-  }
-  if (f.error_type === 'not_your_loan') {
-    const a = p.answers.yours;
-    return a === undefined ? 'open' : a === 'no' ? 'disputed' : 'parked';
-  }
   const answer = p.answers[flagKey(f)];
   if (answer === undefined) return 'open';
   if (answer === 'unsure') return 'parked';
@@ -74,19 +66,8 @@ export function analyse(p: Progress): Analysis {
   const flags = raw.map((flag) => ({ key: flagKey(flag), flag, state: stateOf(flag, p) }));
   const enquiries = enquiriesToAskAbout(p.report, p.input.notMine);
 
-  // What looks wrong comes first: it is what the borrower came to settle.
-  const questions: Question[] = [];
-  for (const { key, flag } of flags) {
-    if (flag.error_type !== 'wrong_personal_details' && flag.error_type !== 'not_your_loan') {
-      questions.push({ id: key, kind: 'flag', flag });
-    }
-  }
-  questions.push({ id: 'you', kind: 'you' });
-  for (const item of enquiries) {
-    if (item.linkedAccount === null) {
-      questions.push({ id: `enquiry:${p.report.enquiries.indexOf(item.enquiry)}`, kind: 'enquiry', item });
-    }
-  }
+  const unknown = enquiries.filter((item) => item.linkedAccount === null)
+    .map((item) => ({ id: `enquiry:${p.report.enquiries.indexOf(item.enquiry)}`, item }));
 
   const cards: Record<string, CardState> = {};
   for (const a of p.report.accounts) {
@@ -97,18 +78,10 @@ export function analyse(p: Progress): Analysis {
   }
   const count = (s: CardState) => Object.values(cards).filter((c) => c === s).length;
   return {
-    flags, unreadable, enquiries, questions, cards,
+    flags, unreadable, enquiries, unknown, cards,
     counts: {
       total: p.report.accounts.length,
       fine: count('fine'), wrong: count('wrong'), ask: count('ask'), unread: count('unread'),
     },
   };
-}
-
-export function isAnswered(q: Question, p: Progress): boolean {
-  if (q.kind === 'you') return p.answers.details !== undefined && (p.answers.yours !== undefined || !p.report.accounts.length);
-  const a = p.answers[q.id];
-  if (a === undefined) return false;
-  return !(q.kind === 'flag' && a === disputeAnswer(q.flag.error_type) && needsMonths(q.flag)
-    && !p.months[q.id]?.length);
 }

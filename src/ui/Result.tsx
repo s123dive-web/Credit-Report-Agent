@@ -1,27 +1,25 @@
-import { isAnswered, type FlagView } from '../core/flow';
+import type { FlagView } from '../core/flow';
 import { routeFor } from '../core/routes';
 import type { StringKey } from '../i18n/en';
 import { longDate } from '../i18n';
 import { useApp } from './app';
 import { BackLink } from './Home';
-import { Disclaimer, Icon, questionFor, whoFor, Title } from './parts';
-import { reportIsStale } from './Questions';
+import { Disclaimer, Icon, reportIsStale, whoFor, Title } from './parts';
 
 export function Result() {
   const { t, lang, go, session, analysis, saved, today } = useApp();
   const s = session!;
-  const { flags, questions, enquiries } = analysis!;
+  const { flags, unknown: asked, enquiries } = analysis!;
   const by = (state: FlagView['state']) => flags.filter((f) => f.state === state);
   const account = (ref: string | null) => s.report.accounts.find((a) => a.ref === ref);
   const who = (f: FlagView) => whoFor(t, account(f.flag.account));
-  const open = questions.filter((q) => !isAnswered(q, s));
-  const stale = reportIsStale(s, today(s.sample));
+  const open = by('open');
+  const stale = reportIsStale(s.report, today(s.sample));
   const disputed = stale ? [] : by('disputed');
   const sentOf = (f: FlagView) => saved.cases.find((c) => c.id === `${s.run}:${f.key}`);
   const sentCount = disputed.filter(sentOf).length;
   const nextUp = disputed.find((f) => !sentOf(f));
-  const unknown = enquiries.filter((e) => e.linkedAccount === null
-    && s.answers[`enquiry:${s.report.enquiries.indexOf(e.enquiry)}`] === 'no');
+  const unknown = asked.filter(({ id }) => s.answers[id] === 'no').map(({ item }) => item);
   const notes = s.report.accounts.flatMap((a) => (s.aiNotes[a.ref] ?? []).map((n) => ({ a, n })));
   const findKey = (f: FlagView): StringKey => {
     const type = f.flag.error_type;
@@ -48,7 +46,7 @@ export function Result() {
       {open.length > 0 && !stale && (
         <div className="notice">
           <p>{t('result.open', { n: open.length })}</p>
-          <button type="button" className="button plain" onClick={() => go({ name: 'question', id: open[0]!.id })}>{t('result.openGo')}</button>
+          <button type="button" className="button plain" onClick={() => go({ name: 'question', id: open[0]!.key })}>{t('result.openGo')}</button>
         </div>
       )}
       <ol className="cards plancards">
@@ -68,7 +66,7 @@ export function Result() {
               <div className="act">
               <button type="button" className={`button ${f === nextUp ? 'primary' : 'plain'}`}
                 onClick={() => go({ name: 'letter', id: f.key })}>{t('result.see')}</button>
-              <button type="button" className="link" onClick={() => go({ name: 'question', id: questionFor(f) })}>{t('q.change')}</button>
+              <button type="button" className="link" onClick={() => go({ name: 'question', id: f.key })}>{t('q.change')}</button>
               </div>
             </li>
           );
@@ -84,7 +82,7 @@ export function Result() {
                 <h3>{who(f)}</h3>
                 <p>{t(`err.${f.flag.error_type}`)}</p>
                 <p>{t(findKey(f))}</p>
-                <button type="button" className="button plain" onClick={() => go({ name: 'question', id: questionFor(f) })}>{t('result.answer')}</button>
+                <button type="button" className="button plain" onClick={() => go({ name: 'question', id: f.key })}>{t('result.answer')}</button>
               </li>
             ))}
           </ul>

@@ -41,16 +41,19 @@ export async function openSample(page: Page, id: number) {
   await page.locator('.picker button').nth(id - 1).click();
   await expect(page.getByTestId('verdict')).toBeVisible();
 }
-/** Gives the sample borrower's answers, as marked on each question. */
+/** The button that says the report is wrong, on one finding. */
+export const wrong = (page: Page, key: string) => page.getByTestId(`ask-${key}`).locator('.pick.dispute');
+export const right = (page: Page, key: string) => page.getByTestId(`ask-${key}`).locator('.pick.keep');
+/** Says "the report is wrong" on every finding, one tap each, then opens the letters. */
 export async function answerAll(page: Page) {
-  await page.getByRole('button', { name: /^Answer \d+ question/ }).click();
-  for (let i = 0; i < 20 && !page.url().includes('#/result'); i++) {
-    const url = page.url();
-    // What the borrower would change is already marked, so the main button carries on with it.
-    if (url.endsWith('/you') || await page.locator('.months').count()) await page.locator('.dock .primary').click();
-    else await page.locator('.choice', { has: page.locator('.demo') }).click();
-    await expect(page).not.toHaveURL(url);
+  const findings = page.locator('.finding');
+  await expect(findings.first()).toBeVisible();
+  for (let i = 0; i < await findings.count(); i++) {
+    await findings.nth(i).locator('.pick.dispute').click();
+    await expect(findings.nth(i)).toHaveAttribute('data-state', 'disputed');
   }
+  await page.locator('.dock .primary').click();
+  await expect(page).toHaveURL(/#\/result$/);
 }
 export const keyFor = (id: number) => answerKey.reports.find((r) => r.report === id)!;
 /** The confirmed errors on the result screen, as "account:type". */
@@ -63,28 +66,30 @@ export const expected = (id: number) =>
 export async function answerFromKey(page: Page, id: number) {
   const key = keyFor(id);
   await page.getByRole('button', { name: 'Yes, that looks right' }).click();
-  await page.getByRole('button', { name: /^Answer \d+ question/ }).click();
-  for (let i = 0; i < 20 && !page.url().includes('#/result'); i++) {
-    const url = page.url();
-    await expect(page.locator('.demo')).toHaveCount(0);
-    if (url.endsWith('/you')) {
-      const right = key.borrower_entered_details;
-      for (const [n, value] of (right ? [right.name, right.date_of_birth, right.address] : []).entries()) {
-        const row = page.locator('.details > div').nth(n);
-        // A value the borrower would leave alone is not touched.
-        if ((await row.locator('dd').allInnerTexts()).includes(value)) continue;
-        await row.getByRole('button', { name: /^This is wrong/ }).click();
-        await row.locator('input').fill(value);
-      }
-      for (const f of key.expected_flags.filter((x) => x.error_type === 'not_your_loan')) {
-        const n = sample(id).accounts.findIndex((a) => a.ref === f.account);
-        await page.locator('.choices button').nth(n).click();
-      }
-      await page.locator('.dock .primary').click();
-    } else if (url.includes('enquiry')) await page.locator('[data-answer="no"]').click();
-    else await page.locator('.choice.dispute').click();
-    await expect(page).not.toHaveURL(url);
+  const details = key.borrower_entered_details;
+  if (details) {
+    const card = page.getByTestId('card-details');
+    await card.locator('summary').click();
+    for (const [n, value] of [details.name, details.date_of_birth, details.address].entries()) {
+      const row = card.locator('.details > div').nth(n);
+      // A value the borrower would leave alone is not touched.
+      if ((await row.locator('dd').allInnerTexts()).includes(value)) continue;
+      await row.getByRole('button', { name: /^This is wrong/ }).click();
+      await row.locator('input').fill(value);
+    }
+    await card.getByRole('button', { name: 'Write a letter to correct this' }).click();
+    await expect(page.getByTestId('ask-details:wrong_personal_details')).toHaveAttribute('data-state', 'disputed');
   }
+  for (const f of key.expected_flags.filter((x) => x.error_type === 'not_your_loan')) {
+    const ref = `A${sample(id).accounts.findIndex((a) => a.ref === f.account) + 1}`;
+    const card = page.getByTestId(`card-${ref}`);
+    // Every entry can be marked as not theirs, whether something was found in it or not.
+    if (!await card.locator('.finding').count()) await card.locator('summary').click();
+    await card.getByRole('button', { name: 'Not my account' }).click();
+    await expect(page.getByTestId(`ask-${ref}:not_your_loan`)).toHaveAttribute('data-state', 'disputed');
+  }
+  for (const e of await page.locator('.enquiries li').all()) await e.locator('[data-answer="no"]').click();
+  await answerAll(page);
 }
 /** The parser numbers entries A1, A2…; the answer key uses the sample's own letters. */
 export const asKey = (id: number, list: string[]) => list.map((x) =>
@@ -104,19 +109,16 @@ export async function tour(page: Page, check: (where: string) => Promise<void>) 
   await page.locator('.dock .primary').click();
   await page.locator('details > summary').first().click();
   await check('report');
+  // The borrower's own details, by place, so the tour works in either language.
+  const details = page.getByTestId('card-details');
+  await details.locator('summary').click();
+  await details.locator('.edit button').first().click();
+  await check('correcting a detail');
+  await details.locator('.edit button').first().click();
+  const findings = page.locator('.finding');
+  for (let i = 0; i < await findings.count(); i++) await findings.nth(i).locator('.pick').first().click();
+  await check('report, answered');
   await page.locator('.dock .primary').click();
-  for (let i = 0; i < 10 && !page.url().includes('#/result'); i++) {
-    await check(`question ${i + 1}`);
-    const url = page.url();
-    // The demo answers for sample 2, by place, so the tour works in either language.
-    if (url.endsWith('/you')) {
-      await page.locator('.details .edit button').first().click();
-      await check('correcting a detail');
-      await page.locator('.details .edit button').first().click();
-      await page.locator('.dock .primary').click();
-    } else await page.locator('.choice').first().click();
-    await expect(page).not.toHaveURL(url);
-  }
   await check('result');
   await page.locator('[data-testid^="result-"] button').first().click();
   await page.locator('details > summary').first().click();

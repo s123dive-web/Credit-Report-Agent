@@ -1,6 +1,6 @@
 // The dashboard's figures. Each is added up from values the report shows; nothing is estimated.
 import { addMonths, monthOf, parseDate } from './dates.js';
-import { analyse, disputeAnswer, isAnswered, lateMonths, needsMonths, type Progress } from './flow.js';
+import { analyse, disputeAnswer, lateMonths, needsMonths, type Progress } from './flow.js';
 import type { Account, AccountField, Report } from './types.js';
 
 export const isLate = (mark: string): boolean => !['XXX', 'STD'].includes(mark) && !/^0+$/.test(mark);
@@ -63,20 +63,15 @@ export function reportStats({ score, accounts }: Report): Stats {
   };
 }
 
-/** Every open question answered as a sample's made-up borrower would. Sample reports only. */
+/** Every open finding answered as a sample's made-up borrower would. Sample reports only. */
 export function sampleAnswers<P extends Progress>(p: P): P {
   const next = { ...p, answers: { ...p.answers }, months: { ...p.months } };
-  for (const q of analyse(p).questions) {
-    if (isAnswered(q, p)) continue;
-    if (q.kind === 'you') {
-      next.answers.details = p.input.corrections ? 'no' : 'yes';
-      next.answers.yours = p.input.notMine?.length ? 'no' : 'yes';
-    }
-    else if (q.kind === 'enquiry') next.answers[q.id] = 'no';
-    else {
-      next.answers[q.id] = disputeAnswer(q.flag.error_type);
-      if (needsMonths(q.flag)) next.months[q.id] = lateMonths(q.flag);
-    }
+  const { flags, unknown } = analyse(p);
+  for (const { key, flag, state } of flags) {
+    if (state !== 'open') continue;
+    next.answers[key] = disputeAnswer(flag.error_type);
+    if (needsMonths(flag)) next.months[key] = lateMonths(flag);
   }
+  for (const { id } of unknown) next.answers[id] ??= 'no';
   return next;
 }
