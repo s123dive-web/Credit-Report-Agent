@@ -3,7 +3,7 @@ import { BUREAU_EMAIL, LENDER_DAYS, OMBUDSMAN_URL, RESOLUTION_DAYS } from '../co
 import { caseClock, type Case } from '../core/cases';
 import type { ClockState } from '../core/clock';
 import { formatDate, parseDate } from '../core/dates';
-import { calendarFile } from '../core/ics';
+import { calendarFile, calendarOf } from '../core/ics';
 import { buildClaim } from '../core/letters';
 import { isEmail, mailLink } from '../core/mail';
 import { bySeriousness } from '../core/routes';
@@ -13,6 +13,7 @@ import { AI_ON } from '../ai/switch';
 import { useApp } from './app';
 import { usePick } from './Home';
 import { PickPdf } from './pdfFile';
+import { SentNote } from './SentNote';
 import { ConfirmButton, CopyButton, copyText, Disclaimer, downloadFile, Icon, reportIsStale, Tile, Title, type IconName } from './parts';
 
 const iso = (day: number) => formatDate(day).split('/').reverse().join('-');
@@ -76,6 +77,8 @@ export function Tracker() {
   return (
     <>
       <Title>{t('tracker.title')}</Title>
+      {/* A question to answer matters more than what was just done. */}
+      {!asked && <SentNote />}
       {deleted && <p className="notice" role="status">{t('tracker.deleted')}</p>}
       {!cases.length && (
         <section className="calm empty">
@@ -108,7 +111,16 @@ export function Tracker() {
                 <p>{t('tracker.more', { n: unsent.length })}</p>
                 <button type="button" className="button primary" onClick={nextLetter}>{t('tracker.moreGo')}<Icon name="next" /></button>
               </>
-            ) : <p>{nextDate === undefined ? t('tracker.nextDone') : t('tracker.nextWait', { date: longDate(lang, nextDate) })}</p>}
+            ) : nextDate === undefined ? <p>{t('tracker.nextDone')}</p> : (
+              <>
+                <p>{t('tracker.nextWait', { date: longDate(lang, nextDate) })}</p>
+                <button type="button" className="button primary" onClick={() => downloadFile('dispute-dates.ics', calendarOf(open.map(({ c }) => {
+                  const who = c.lender ?? t('details.title');
+                  return { c, title21: t('tracker.event21', { who }), title30: t('tracker.event30', { who }) };
+                })), 'text/calendar;charset=utf-8')}><Icon name="clock" />{t('tracker.calendarAll')}</button>
+                <small>{t('tracker.calendarNote')}</small>
+              </>
+            )}
             {asked && unsent.length > 0 && (
               <button type="button" className="link" onClick={nextLetter}>{t('tracker.more', { n: unsent.length })} {t('tracker.moreGo')}</button>
             )}
@@ -128,8 +140,14 @@ export function Tracker() {
             <div><h2>{t('tracker.jump')}{samples.length > 1 && ` (${t('app.sample')} ${id})`}</h2><p>{t('tracker.jumpText')}</p></div>
             <div className="row">
               {[0, LENDER_DAYS, RESOLUTION_DAYS + 1, RESOLUTION_DAYS + 10].map((n) => (
-                <button key={n} type="button" aria-pressed={now === first + n} onClick={() =>
-                  update((s) => ({ ...s, jump: { ...s.jump, [id]: first + n - DEMO_DAY } }))}>
+                <button key={n} type="button" aria-pressed={now === first + n} onClick={() => {
+                  update((s) => ({ ...s, jump: { ...s.jump, [id]: first + n - DEMO_DAY } }));
+                  // What changed is in the panel above, which may be off the top of a phone.
+                  requestAnimationFrame(() => {
+                    const panel = document.querySelector('.nextstep');
+                    if (panel && panel.getBoundingClientRect().top < 0) panel.scrollIntoView({ block: 'start' });
+                  });
+                }}>
                   {n ? t('tracker.jumpDay', { n }) : t('tracker.jumpBack')}</button>
               ))}
             </div>
@@ -140,7 +158,7 @@ export function Tracker() {
         <div className={`trackboard${all.length > 1 ? '' : ' single'}`}>
           {/* With one dispute there is nothing to pick from. */}
           {all.length > 1 && <Lanes all={all} shown={shown.id} show={show} />}
-          <CaseCard key={shown.id} c={shown} claiming={claiming.includes(shown.id)} edit={(x) => edit(shown, x)}
+          <CaseCard key={shown.id} c={shown} claiming={claiming.includes(shown.id)} calendar={!!asked || unsent.length > 0} edit={(x) => edit(shown, x)}
             close={() => close(shown)} reopen={() => edit(shown, { fixedOn: null, claim: kept[shown.id] ?? null })} />
         </div>
       )}
@@ -201,8 +219,8 @@ function Lanes({ all, shown, show }: { all: { c: Case; clock: ClockState }[]; sh
   );
 }
 
-function CaseCard({ c, claiming, edit, close, reopen }: {
-  c: Case; claiming: boolean; edit: (x: Partial<Case>) => void; close: () => void; reopen: () => void;
+function CaseCard({ c, claiming, calendar, edit, close, reopen }: {
+  c: Case; claiming: boolean; /** The panel above is busy with something else, so the dates are offered here. */ calendar: boolean; edit: (x: Partial<Case>) => void; close: () => void; reopen: () => void;
 }) {
   const { t, lang, update, today } = useApp();
   const now = Math.max(today(c.sample), c.filed);
@@ -246,11 +264,11 @@ function CaseCard({ c, claiming, edit, close, reopen }: {
           <p>{t('tracker.waitText', { date: longDate(lang, now <= clock.lenderDue ? clock.lenderDue : clock.finalDue) })}</p>
           <div className="row wide">
           <button type="button" className="button plain" onClick={close}><Icon name="check" />{t('tracker.fixedEarly')}</button>
-          <button type="button" className="button plain" onClick={() => downloadFile('dispute-dates.ics',
+          {calendar && <button type="button" className="button plain" onClick={() => downloadFile('dispute-dates.ics',
             calendarFile(c, t('tracker.event21', { who }), t('tracker.event30', { who })), 'text/calendar;charset=utf-8')}>
-            <Icon name="clock" />{t('tracker.calendar')}</button>
+            <Icon name="clock" />{t('tracker.calendar')}</button>}
           </div>
-          <p className="quiet">{t('tracker.calendarNote')}</p>
+          {calendar && <p className="quiet">{t('tracker.calendarNote')}</p>}
         </div>
       )}
       {late && (c.fixedOn !== null || claiming || c.claim !== null) && <Claim c={c} clock={clock} now={now} edit={edit} />}

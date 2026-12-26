@@ -23,8 +23,11 @@ function fold(line: string): string {
 }
 
 /** Two all-day events: the lender's 21 days and the full 30 days. */
-export function calendarFile(c: Case, title21: string, title30: string): string {
-  const event = (n: number, title: string) => [
+export const calendarFile = (c: Case, title21: string, title30: string) => calendarOf([{ c, title21, title30 }]);
+
+/** The same two events for each dispute, in one file. */
+export function calendarOf(list: { c: Case; title21: string; title30: string }[]): string {
+  const event = (c: Case, n: number, title: string) => [
     'BEGIN:VEVENT',
     `UID:${stamp(c.filed)}-${n}-${c.id.replace(/[^A-Za-z0-9]/g, '-')}@credit-report-dispute-agent`,
     `DTSTAMP:${stamp(c.filed)}T000000Z`,
@@ -35,6 +38,6 @@ export function calendarFile(c: Case, title21: string, title30: string): string 
     'END:VEVENT',
   ];
   return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Credit Report Dispute Agent//EN',
-    ...event(LENDER_DAYS, title21), ...event(RESOLUTION_DAYS, title30), 'END:VCALENDAR', '']
+    ...list.flatMap(({ c, title21, title30 }) => [...event(c, LENDER_DAYS, title21), ...event(c, RESOLUTION_DAYS, title30)]), 'END:VCALENDAR', '']
     .map(fold).join('\r\n');
 }

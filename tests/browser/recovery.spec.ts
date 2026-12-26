@@ -28,7 +28,7 @@ test('the app works when the browser refuses to store anything', async ({ page }
   await page.getByRole('button', { name: 'Try with a sample report' }).click();
   await answerAll(page);
   await page.getByRole('button', { name: 'Read and send' }).first().click();
-  await page.getByRole('button', { name: 'I’ve sent it' }).click();
+  await page.getByRole('button', { name: /^I already sent it/ }).click();
   await page.getByRole('button', { name: 'Tracker', exact: true }).click();
   await expect(page.getByTestId('ring')).toBeVisible();
 });
@@ -40,7 +40,7 @@ test('two open tabs keep each other’s cases, and a returning visitor lands on 
   for (const p of [page, other]) {
     await answerAll(p);
     await p.getByRole('button', { name: 'Read and send' }).first().click();
-    await p.getByRole('button', { name: 'I’ve sent it' }).click();
+    await p.getByRole('button', { name: /^I already sent it/ }).click();
     await p.getByRole('button', { name: 'Tracker', exact: true }).click();
   }
   await expect(page.locator('.lanes button')).toHaveCount(2);

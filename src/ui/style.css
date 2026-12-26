@@ -171,7 +171,13 @@ pre { white-space: pre-wrap; font: inherit; background: var(--paper); padding: v
 .sentmark, .fixed { color: var(--green); font-weight: 600; }
 .fixed { background: var(--green-pale); padding: var(--s3); border-radius: 0.5rem; }
 
+/* What the last tap did */
+.justsent { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--s3); padding: var(--s3) var(--s4); border-radius: var(--round); background: var(--green-pale); border: 1.5px solid var(--green); }
+.justsent .mark { width: 2.25rem; height: 2.25rem; border-radius: 50%; background: var(--green); color: #fff; }
+.justsent p { line-height: 1.35; }
+
 /* Tracker */
+.nextstep small { color: #b9c6d6; font-size: 0.9375rem; }
 .tag { justify-self: start; border: 1.5px dashed var(--slate); border-radius: 1rem; padding: 0 var(--s3); color: var(--slate); font-weight: 600; }
 .ring { position: relative; width: 12rem; max-width: 100%; margin: 0 auto; display: grid; place-items: center; }
 .ring > * { grid-area: 1 / 1; }
@@ -666,17 +672,6 @@ details.send summary small { color: var(--soft); font-weight: 400; font-size: 0.
   .guide { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); }
   .agent li button { padding-bottom: var(--s1); }
 }
-@media (max-width: 59.99rem) and (min-height: 30.01rem) {
-  .pinned { position: fixed; inset-inline: 0; bottom: 0; z-index: 3; margin: 0; padding-inline: max(var(--s4), env(safe-area-inset-left)) max(var(--s4), env(safe-area-inset-right)); }
-  .pinned .button.primary, .pinned .button.primary:hover { background: var(--teal); border-color: var(--teal); color: #fff; }
-  .pinned .button.plain, .pinned .button.plain:hover { background: var(--card); border-color: var(--teal); color: var(--teal-dark); }
-  .pinned .still { color: var(--soft); }
-  .pinned :focus-visible { outline-color: var(--slate); }
-  .screen.letter { padding-bottom: calc(11rem + env(safe-area-inset-bottom)); }
-}
-@media (min-width: 60rem), (max-height: 30rem) {
-  .pinned { padding: 0; border: 0; background: none; }
-}
 /* The report's next step. It keeps its height, so an answer never moves the card under the finger. */
 .nextbar { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); align-items: center; gap: var(--s3); min-height: 5.5rem; padding: var(--s2) var(--s4); background: var(--card); border: 1px solid var(--line); box-shadow: var(--lift); }
 .nextbar .done { display: grid; }
@@ -687,20 +682,27 @@ details.send summary small { color: var(--soft); font-weight: 400; font-size: 0.
 .nextbar.ready .done p { color: #fff; }
 .nextbar.ready .button.primary, .nextbar.ready .button.primary:hover { background: #fff; border-color: #fff; color: var(--teal-dark); }
 .nextbar.ready :focus-visible { outline-color: #fff; }
+/* A letter: what to do now, and its two buttons side by side. */
+.nextbar .two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s2); }
+.nextbar .two .button { padding-inline: var(--s2); line-height: 1.25; }
+.nextbar .two small { display: block; font-size: 0.875rem; font-weight: 400; }
 @media (max-width: 39.99rem) {
+  .nextbar.send { grid-template-columns: minmax(0, 1fr); gap: var(--s2); }
   .nextbar { margin-inline: calc(-1 * var(--s4)); border-inline: 0; }
 }
 @media (min-width: 40rem) {
   .nextbar { min-height: 5rem; border-radius: var(--round); grid-template-columns: minmax(0, 1fr) minmax(16rem, auto); padding-inline: var(--s5); }
   .nextbar .done { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--s4); }
+  .nextbar.send { grid-template-columns: minmax(0, 1fr) minmax(0, 28rem); }
 }
 @media (min-height: 30.01rem) {
   .nextbar { position: sticky; top: 0; z-index: 3; }
   html:has(.nextbar) { scroll-padding-block: 6.5rem 1rem; }
+  html:has(.nextbar.send) { scroll-padding-top: 9rem; }
   body:has(.nextbar) .agent { position: static; } /* one pinned bar at a time */
 }
 /* With very large text the bar would cover the page, so it stays under the headline. */
-.screen.report { container: report / inline-size; }
+.screen.report, .screen.letter { container: report / inline-size; }
 @container report (max-width: 17rem) { .nextbar { position: static; } }
 .readline { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 var(--s4); padding-block: var(--s2); }
 

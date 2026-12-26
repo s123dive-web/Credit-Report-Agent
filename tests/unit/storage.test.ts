@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { caseClock, makeCase } from '../../src/core/cases';
-import { calendarFile } from '../../src/core/ics';
+import { calendarFile, calendarOf } from '../../src/core/ics';
 import { formatDate, parseDate } from '../../src/core/dates';
 import { analyse } from '../../src/core/flow';
 import { sampleReport } from '../../src/data/samples';
@@ -68,6 +68,13 @@ describe('a case', () => {
   });
   it('stops the count on the day it was fixed', () => {
     expect(caseClock({ ...made, fixedOn: filed + 33 }, filed + 90).amountOwed).toBe(300);
+  });
+  it('puts several disputes in one calendar file', () => {
+    const item = (id: string) => ({ c: { ...made, id }, title21: `21 ${id}`, title30: `30 ${id}` });
+    const ics = calendarOf([item('a'), item('b')]);
+    expect(ics.match(/BEGIN:VEVENT/g)).toHaveLength(4);
+    expect(ics.match(/BEGIN:VCALENDAR/g)).toHaveLength(1);
+    expect(new Set(ics.match(/^UID:.*$/gm)).size).toBe(4);
   });
   it('makes a calendar file with day 21 and day 30, across a leap day', () => {
     const ics = calendarFile(made, 'Day 21, check', 'दिन 30 '.repeat(20));

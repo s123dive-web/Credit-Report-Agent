@@ -63,6 +63,7 @@ export function App() {
     const wanted = (window.location.hash && readRoute(window.location.hash)) || { name: initial.data.cases.length ? 'tracker' : 'home' };
     return wanted;
   });
+  const [justSent, setJustSent] = useState<string | null>(null);
   const lang = saved.lang;
   const t = useMemo(() => translator(lang), [lang]);
   const latest = useRef(saved);
@@ -80,7 +81,9 @@ export function App() {
   useEffect(() => {
     const onHash = () => {
       const r = readRoute(window.location.hash);
-      if (r) setRoute(r);
+      if (!r) return;
+      setJustSent(null);
+      setRoute(r);
     };
     const onStorage = (e: StorageEvent) => {
       if (!isOurs(e.key)) return;
@@ -102,9 +105,10 @@ export function App() {
     document.documentElement.lang = lang;
   }, [lang]);
 
-  const go = useCallback((r: Route, replace = false) => {
+  const go = useCallback((r: Route, replace = false, sent?: string) => {
     if (replace) window.history.replaceState(null, '', writeRoute(r));
     else window.history.pushState(null, '', writeRoute(r));
+    setJustSent(sent ?? null);
     setRoute(r);
   }, []);
   const setSession = useCallback((change: (s: Session) => Session) =>
@@ -113,7 +117,7 @@ export function App() {
   const analysis = useMemo(() => (session ? analyse(session) : null), [session]);
 
   const app: AppState = {
-    lang, t, saved, persistent, update, session, analysis, setSession, route, go,
+    lang, t, saved, persistent, update, session, analysis, setSession, route, go, justSent,
     startSession: setSessionState,
     answer: (id, a, change = (s) => s) => setSession((s) => {
       const next = change({ ...s, answers: { ...s.answers, [id]: a } });
