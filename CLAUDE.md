@@ -54,7 +54,7 @@ Design choices made where the brief left room:
 - "Has it been fixed?" is answered in the top panel. "Yes" closes the dispute as fixed today; the date can be corrected, and "Reopen this case" undoes it, with an edited claim kept until the page is left. "Not yet" opens the claim, which has the same bar as a letter. "Yes, I sent it" keeps the text as sent (`claimedOn`), offers "Undo", and moves to the next dispute.
 - One dispute is open below the panel: the one chosen, else the one the next step is about. The list to pick from appears only with two or more disputes.
 - The mail button works with an empty address, because the borrower may add it in the mail app. A mistyped address is caught.
-- Home shows a real finding from sample 2 that can be answered on the spot, and four problems that each open the matching sample.
+- Home shows a real finding from sample 2 that can be answered on the spot, and four problems that each open the matching sample. A band on top of that card says "Example, not your report" before the lender's name.
 - One layout for every screen: phones first, more columns from 40rem and 60rem, nothing pinned when the screen is short. The step strip is pinned from 40rem up only, and not on the report, where the next step is. No inline styles (the security policy blocks them), so charts are SVG.
 - The upload line reads "We don't store your credit report. Its text is sent to an AI service with your personal details hidden." (owner approved; one report takes several calls, so "sent once" was not true). The GitHub Pages build says "Your credit report stays in this browser. This app does not send it anywhere."
 
