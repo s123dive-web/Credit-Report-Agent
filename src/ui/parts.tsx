@@ -1,7 +1,7 @@
 // Small shared pieces.
 import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
-import { addMonths, monthOf, parseDate } from '../core/dates';
 import { lateMonths, type CardState } from '../core/flow';
+import { isLate, lastTwelve } from '../core/stats';
 import type { Account, AccountField, Evidence, Flag } from '../core/types';
 import { longDate, money, monthInitial, monthLabel, term, type Lang, type T } from '../i18n';
 import { glossaryEn, type TermKey } from '../i18n/glossary.en';
@@ -15,6 +15,10 @@ const PATHS = {
   back: 'M14.5 5.5L8 12l6.5 6.5',
   next: 'M9.5 5.5L16 12l-6.5 6.5',
   out: 'M9 6h9v9M18 6L7 17',
+  mail: 'M4 6.5h16v11H4zM4.5 7l7.5 6 7.5-6',
+  letter: 'M6.5 3.5h7.5l4 4v13H6.5zM9.5 11.5h5.5M9.5 15.5h5.5',
+  clock: 'M12 4a8 8 0 1 0 .01 0M12 8v4.5l3 2',
+  shield: 'M12 3.5l7 2.8v5.2c0 4.3-2.9 7.3-7 9-4.1-1.7-7-4.7-7-9V6.3zM9 12l2.2 2.2L15.2 10',
 } as const;
 export function Icon({ name }: { name: keyof typeof PATHS }) {
   return (
@@ -120,36 +124,38 @@ export function EvidenceTable({ evidence, accounts }: { evidence: Evidence[]; ac
   );
 }
 
-const isLate = (m: string) => !['XXX', 'STD'].includes(m) && !/^0+$/.test(m);
-
 /** The last 12 months of the payment grid. */
-export function PaymentStrip({ account }: { account: Account }) {
+export function PaymentStrip({ account, flagged = [] }: { account: Account; flagged?: string[] }) {
   const { t, lang } = useApp();
   const last = Object.keys(account.payment_history).sort().at(-1);
   if (!last) return <p className="quiet">{t('strip12.none')}</p>;
-  const end = parseDate(`${last}-01`)!;
-  const months = Array.from({ length: 12 }, (_, i) => monthOf(addMonths(end, i - 11)));
+  const months = lastTwelve(last);
   const marks = months.map((m) => account.payment_history[m] ?? null);
   const late = marks.filter((m) => m !== null && isLate(m)).length;
   const none = marks.filter((m) => m === null || m === 'XXX').length;
-  const terms = [...new Set(marks.flatMap((m) => valueTerm(m) ?? []))];
   return (
-    <>
     <div className="strip12" role="img" aria-label={t('strip12.label', { late, none, ok: 12 - late - none })}>
       {months.map((m, i) => {
         const mark = marks[i] ?? null;
         const kind = mark === null || mark === 'XXX' ? 'none' : isLate(mark) ? 'late' : 'ok';
         return (
-          <span key={m} className={`cell ${kind}`}>
+          <span key={m} className={`cell ${kind}${flagged.includes(m) ? ' flagged' : ''}`}>
             <b>{kind === 'late' ? mark!.replace(/^0+/, '') : kind === 'ok' ? '✓' : '·'}</b>
             <small>{monthInitial(lang, m)}</small>
           </span>
         );
       })}
     </div>
-    {terms.length > 0 && <p className="marks">{t('strip12.marks')} {terms.map((k) => <Term key={k} k={k} />)}</p>}
-    </>
   );
+}
+/** The classes used in those 12 months, each with its meaning one tap away. */
+export function MarkTerms({ account }: { account: Account }) {
+  const { t } = useApp();
+  const last = Object.keys(account.payment_history).sort().at(-1);
+  if (!last) return null;
+  const terms = [...new Set(lastTwelve(last).flatMap((m) => valueTerm(account.payment_history[m]) ?? []))];
+  if (!terms.length) return null;
+  return <p className="marks">{t('strip12.marks')} {terms.map((k) => <Term key={k} k={k} />)}</p>;
 }
 
 export function CopyButton({ text, label }: { text: string; label?: string }) {
@@ -221,6 +227,22 @@ export const countEntries = (t: T, accounts: Account[]) => {
   const cards = accounts.filter(isCard).length;
   return { loans: t('check.loans', { n: accounts.length - cards }), cards: t('check.cards', { n: cards }) };
 };
+/** A numbered step, on Home, the dashboard and the letter. */
+export function Step({ n, title, children, state = 'next', as: Heading = 'h2' }: {
+  n: number; title: ReactNode; children?: ReactNode; state?: 'done' | 'now' | 'next'; as?: 'h2' | 'h3';
+}) {
+  return (
+    <div className={`step ${state}`}>
+      <span className="num" aria-hidden="true">{state === 'done' ? <Icon name="check" /> : n}</span>
+      <div><Heading>{title}</Heading>{children}</div>
+    </div>
+  );
+}
+export function Tile({ label, value, note }: { label: ReactNode; value: ReactNode; note?: ReactNode }) {
+  return <div className="tile"><dt>{label}</dt>{/* A long amount may break after "Rs", never inside the number. */}
+    <dd><b>{typeof value === 'string' ? value.replace(/\u00a0/g, ' ') : value}</b>{note && <small>{note}</small>}</dd></div>;
+}
+
 export const isCard = (a: Account) => a.credit_limit !== null;
 export function openState(a: Account): 'open' | 'closed' | 'unknown' {
   if (a.unread?.includes('date_closed' satisfies AccountField)) return 'unknown';

@@ -8,7 +8,7 @@ import { longDate, monthLabel, term } from '../i18n';
 import type { TermKey } from '../i18n/glossary.en';
 import { omit, useApp, type Session } from './app';
 import { BackLink } from './Home';
-import { EvidenceTable, Icon, kind, reasonFor, Term, Title } from './parts';
+import { EvidenceTable, Icon, kind, PaymentStrip, reasonFor, Term, Title } from './parts';
 
 const MEANING: Record<Flag['error_type'], TermKey> = {
   balance_after_closure: 'current_balance', late_mark_after_closure: 'payment_history',
@@ -80,8 +80,8 @@ function YesNo({ submit, no, yes }: { submit: Submit; yes?: string; no?: string 
   return (
     <div className="dock answers">
       <div className="row">
-        <button type="button" className="button answer" onClick={() => submit('yes')}>{yes ?? t('q.yes')}</button>
-        <button type="button" className="button answer" onClick={() => submit('no')}>{no ?? t('q.no')}</button>
+        <button type="button" className="button answer" onClick={() => submit('yes')}><Icon name="check" />{yes ?? t('q.yes')}</button>
+        <button type="button" className="button answer" onClick={() => submit('no')}><Icon name="cross" />{no ?? t('q.no')}</button>
       </div>
       <button type="button" className="link" onClick={() => submit('unsure')}>{t('q.unsure')}</button>
     </div>
@@ -148,8 +148,11 @@ function FlagQ({ flag, id, submit }: { flag: Flag; id: string; submit: Submit })
       {s.sample !== null && (
         <p className="demo">{t('q.demo', { answer: t(disputeAnswer(flag.error_type) === 'yes' ? 'q.yes' : 'q.no') })}</p>
       )}
-      <Meaning k={MEANING[flag.error_type]} />
-      <EvidenceTable evidence={flag.evidence} accounts={s.report.accounts} />
+      <div className="proof">
+        {months.length > 0 && account && <PaymentStrip account={account} flagged={months} />}
+        <EvidenceTable evidence={flag.evidence} accounts={s.report.accounts} />
+        <Meaning k={MEANING[flag.error_type]} />
+      </div>
       <YesNo submit={(a) => (a === 'no' && needsMonths(flag) ? setPicking(true) : submit(a))} />
     </>
   );

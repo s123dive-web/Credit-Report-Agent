@@ -27,7 +27,6 @@ test('the app works when the browser refuses to store anything', async ({ page }
   await expect(page.getByText('This browser is not saving data')).toBeVisible();
   await page.getByRole('button', { name: 'Try with a sample report' }).click();
   await page.locator('.picker button').first().click();
-  await page.getByRole('button', { name: 'Yes, that looks right' }).click();
   await answerAll(page);
   await page.getByRole('button', { name: 'See my letter' }).first().click();
   await page.getByRole('button', { name: 'I’ve sent it' }).click();
@@ -69,6 +68,7 @@ test('changing an answer removes the letter', async ({ page }) => {
 test('a correction on the read check changes the findings', async ({ page }) => {
   await page.goto('/#/samples');
   await page.locator('.picker button').first().click();
+  await page.getByRole('button', { name: 'Correct something I read wrong' }).click();
   await page.locator('.card', { hasText: 'KONKAN' }).getByText('Correct this entry').click();
   await page.getByLabel('Date Closed').fill('31/02/2026');
   await page.getByRole('button', { name: 'Save changes' }).click();

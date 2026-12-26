@@ -4,7 +4,7 @@ import type { StringKey } from '../i18n/en';
 import { longDate } from '../i18n';
 import { useApp } from './app';
 import { BackLink } from './Home';
-import { Disclaimer, whoFor, Title } from './parts';
+import { Disclaimer, Icon, whoFor, Title } from './parts';
 import { reportIsStale } from './Questions';
 
 export function Result() {
@@ -17,6 +17,9 @@ export function Result() {
   const open = questions.filter((q) => !isAnswered(q, s));
   const stale = reportIsStale(s, today(s.sample));
   const disputed = stale ? [] : by('disputed');
+  const sentOf = (f: FlagView) => saved.cases.find((c) => c.id === `${s.run}:${f.key}`);
+  const sentCount = disputed.filter(sentOf).length;
+  const nextUp = disputed.find((f) => !sentOf(f));
   const unknown = enquiries.filter((e) => e.linkedAccount === null
     && s.answers[`enquiry:${s.report.enquiries.indexOf(e.enquiry)}`] === 'no');
   const notes = s.report.accounts.flatMap((a) => (s.aiNotes[a.ref] ?? []).map((n) => ({ a, n })));
@@ -31,30 +34,42 @@ export function Result() {
       <BackLink onBack={() => go({ name: 'report' })} />
       <Title>{disputed.length ? t('result.errors', { n: disputed.length }) : t('result.none')}</Title>
       {!disputed.length && <p>{t('result.noneText')}</p>}
+      {disputed.length > 0 && (
+        <div className="panel sending">
+          <p><b>{t('plan.progress', { sent: sentCount, n: disputed.length })}</b></p>
+          <progress max={disputed.length} value={sentCount} aria-hidden="true" />
+          <p className="quiet">{nextUp ? t('plan.lead') : t('dash.plan3d')}</p>
+        </div>
+      )}
       {open.length > 0 && !stale && (
         <div className="notice">
           <p>{t('result.open', { n: open.length })}</p>
           <button type="button" className="button plain" onClick={() => go({ name: 'question', id: open[0]!.id })}>{t('result.openGo')}</button>
         </div>
       )}
-      <ul className="cards">
-        {disputed.map((f) => {
-          const sent = saved.cases.find((c) => c.id === `${s.run}:${f.key}`);
+      <ol className="cards plancards">
+        {disputed.map((f, i) => {
+          const sent = sentOf(f);
           return (
-            <li key={f.key} className="card" data-testid={`result-${f.key}`}>
+            <li key={f.key} className={`card letterrow${f === nextUp ? ' nextup' : ''}`} data-testid={`result-${f.key}`}>
+              <span className="num" aria-hidden="true">{sent ? <Icon name="check" /> : i + 1}</span>
+              <div className="what">
               <h2>{t(`err.${f.flag.error_type}`)}</h2>
-              <p>{who(f)}</p>
+              <p><b>{who(f)}</b></p>
               <p className="quiet">{t('result.goes', { route: t(`route.${routeFor(f.flag.error_type)}`) })}</p>
               {f.flag.error_type === 'not_your_loan' && enquiries.filter((e) => e.linkedAccount === f.flag.account)
                 .map((e) => <p key={e.enquiry.date} className="quiet">{e.enquiry.member_name}, {longDate(lang, e.enquiry.date)}: {t('result.enquiryLinked', { who: who(f) })}</p>)}
               {sent && <p className="sentmark">{t('result.sent', { date: longDate(lang, sent.filed) })}</p>}
-              <button type="button" className={`button ${sent ? 'plain' : 'primary'}`}
+              </div>
+              <div className="act">
+              <button type="button" className={`button ${f === nextUp ? 'primary' : 'plain'}`}
                 onClick={() => go({ name: 'letter', id: f.key })}>{t('result.see')}</button>
               <button type="button" className="link" onClick={() => go({ name: 'question', id: questionFor(f) })}>{t('q.current', { answer: t(s.answers[questionFor(f)] === 'no' ? 'q.no' : 'q.yes') })}</button>
+              </div>
             </li>
           );
         })}
-      </ul>
+      </ol>
       {by('parked').length > 0 && (
         <section>
           <h2>{t('result.parked')}</h2>

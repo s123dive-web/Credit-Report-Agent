@@ -1,49 +1,10 @@
 import AxeBuilder from '@axe-core/playwright';
-import { answerAll, answerFromKey, expect, file, fits, openSample, shot, test, type Page } from './helpers';
+import { answerAll, answerFromKey, expect, file, fits, openSample, shot, test, tour, type Page } from './helpers';
 
 async function clean(page: Page, where: string) {
   const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
   expect(violations.map((v) => `${where}: ${v.id} ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)).toEqual([]);
 }
-/** Visits every screen of sample 2 and hands each to `check`. */
-async function tour(page: Page, check: (where: string) => Promise<void>) {
-  await page.goto('/#/upload');
-  await check('upload');
-  await page.goto('/#/home');
-  await check('home');
-  await page.goto('/#/samples');
-  await check('samples');
-  await page.locator('.picker button').nth(1).click();
-  await check('read check');
-  await page.locator('.dock .primary').click();
-  await page.locator('details > summary').first().click();
-  await check('report');
-  await page.locator('.dock .primary').click();
-  for (let i = 0; i < 10 && !page.url().includes('#/result'); i++) {
-    await check(`question ${i + 1}`);
-    const url = page.url();
-    // The demo answers for sample 2, by place, so the tour works in either language.
-    if (url.endsWith('/details')) {
-      await page.locator('.dock .answer').nth(1).click();
-      await page.locator('.details button.plain').first().click();
-      await check('correcting a detail');
-      await page.locator('.dock .plain').click();
-    }
-    if (url.endsWith('/yours')) await page.locator('.dock .primary').click();
-    else await page.locator('.dock .answer').nth(url.includes('wrong_overdue_mark') ? 1 : 0).click();
-    await expect(page).not.toHaveURL(url);
-  }
-  await check('result');
-  await page.locator('[data-testid^="result-"] button').first().click();
-  await page.locator('details > summary').first().click();
-  await check('letter');
-  await page.getByTestId('sent').click();
-  await page.locator('.jump button').last().click();
-  await check('tracker');
-  await page.locator('.agent li button').first().click();
-  await check('agent log');
-}
-
 for (const lang of ['en', 'hi'] as const) {
   test(`accessibility rules hold on every screen (${lang})`, async ({ page }) => {
     await page.goto('/');

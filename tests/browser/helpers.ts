@@ -39,7 +39,6 @@ export async function shot(page: Page, name: string) {
 export async function openSample(page: Page, id: number) {
   await page.goto('./#/samples');
   await page.locator('.picker button').nth(id - 1).click();
-  await page.getByRole('button', { name: 'Yes, that looks right' }).click();
   await expect(page.getByTestId('verdict')).toBeVisible();
 }
 /** Gives the sample borrower's answers, as the hint on each question says. */
@@ -102,3 +101,43 @@ export async function answerFromKey(page: Page, id: number) {
 /** The parser numbers entries A1, A2…; the answer key uses the sample's own letters. */
 export const asKey = (id: number, list: string[]) => list.map((x) =>
   x.replace(/^A(\d+)/, (_, n: string) => sample(id).accounts[Number(n) - 1]!.ref)).sort();
+
+/** Visits every screen of sample 2 and hands each to `check`. */
+export async function tour(page: Page, check: (where: string) => Promise<void>) {
+  await page.goto('/#/upload');
+  await check('upload');
+  await page.goto('/#/home');
+  await check('home');
+  await page.goto('/#/samples');
+  await check('samples');
+  await page.locator('.picker button').nth(1).click();
+  await page.goto('/#/check');
+  await check('read check');
+  await page.locator('.dock .primary').click();
+  await page.locator('details > summary').first().click();
+  await check('report');
+  await page.locator('.dock .primary').click();
+  for (let i = 0; i < 10 && !page.url().includes('#/result'); i++) {
+    await check(`question ${i + 1}`);
+    const url = page.url();
+    // The demo answers for sample 2, by place, so the tour works in either language.
+    if (url.endsWith('/details')) {
+      await page.locator('.dock .answer').nth(1).click();
+      await page.locator('.details button.plain').first().click();
+      await check('correcting a detail');
+      await page.locator('.dock .plain').click();
+    }
+    if (url.endsWith('/yours')) await page.locator('.dock .primary').click();
+    else await page.locator('.dock .answer').nth(url.includes('wrong_overdue_mark') ? 1 : 0).click();
+    await expect(page).not.toHaveURL(url);
+  }
+  await check('result');
+  await page.locator('[data-testid^="result-"] button').first().click();
+  await page.locator('details > summary').first().click();
+  await check('letter');
+  await page.getByTestId('sent').click();
+  await page.locator('.jump button').last().click();
+  await check('tracker');
+  await page.locator('.agent li button').first().click();
+  await check('agent log');
+}
