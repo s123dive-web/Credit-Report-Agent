@@ -6,6 +6,7 @@ import { formatDate, parseDate } from '../core/dates';
 import { calendarFile, calendarOf } from '../core/ics';
 import { buildClaim } from '../core/letters';
 import { isEmail, mailLink } from '../core/mail';
+import { nextStep } from '../core/nextstep';
 import { bySeriousness } from '../core/routes';
 import { DEMO_DAY } from '../data/samples';
 import { longDate, money } from '../i18n';
@@ -13,57 +14,72 @@ import { AI_ON } from '../ai/switch';
 import { useApp } from './app';
 import { usePick } from './Home';
 import { PickPdf } from './pdfFile';
-import { SentNote } from './SentNote';
+import { DoneNote, SentNote } from './SentNote';
 import { ConfirmButton, CopyButton, copyText, Disclaimer, downloadFile, Icon, reportIsStale, Tile, Title, type IconName } from './parts';
 
 const iso = (day: number) => formatDate(day).split('/').reverse().join('-');
 
-type Status = 'wait' | 'late' | 'fixed';
-const STATUS_ICON: Record<Status, IconName> = { wait: 'clock', late: 'rupee', fixed: 'check' };
-const statusOf = (c: Case, clock: ClockState): Status => (c.fixedOn !== null ? 'fixed' : clock.daysLate ? 'late' : 'wait');
+type Status = 'wait' | 'late' | 'claimed' | 'fixed';
+const STATUS_ICON: Record<Status, IconName> = { wait: 'clock', late: 'rupee', claimed: 'mail', fixed: 'check' };
+const statusOf = (c: Case, clock: ClockState): Status => (c.fixedOn !== null ? 'fixed' : c.claimedOn !== null ? 'claimed' : clock.daysLate ? 'late' : 'wait');
 export function Tracker() {
   const { t, lang, go, saved, session, analysis, update, deleteAll, today } = useApp();
   const pick = usePick();
   const [deleted, setDeleted] = useState(false);
   const [picked, setPicked] = useState<string | null>(null);
   const [claiming, setClaiming] = useState<string[]>([]);
+  const [skipped, setSkipped] = useState<string[]>([]);
+  /** The claim just marked as sent, with its text before that. */
+  const [claimed, setClaimed] = useState<{ id: string; before: string | null } | null>(null);
+  /** The "marked as sent" message has done its job once something else is tapped. */
+  const [moved, setMoved] = useState(false);
   const [kept, setKept] = useState<Record<string, string | null>>({});
   const cases = [...saved.cases].sort((a, b) =>
     Number(a.fixedOn !== null) - Number(b.fixedOn !== null)
     || bySeriousness({ error_type: a.errorType }, { error_type: b.errorType }));
   const unsent = session && !reportIsStale(session.report, today(session.sample)) ? analysis!.flags.filter((f) => f.state === 'disputed'
     && !saved.cases.some((c) => c.id === `${session.run}:${f.key}`)) : [];
-  const open = cases.filter((c) => c.fixedOn === null)
-    .map((c) => ({ c, clock: caseClock(c, Math.max(today(c.sample), c.filed)) }));
-  const all = cases.map((c) => ({ c, clock: caseClock(c, Math.max(today(c.sample), c.filed)) }));
-  const overdue = open.filter((x) => x.clock.daysLate > 0);
-  // The nearest date still ahead of an open case: the lender's day 21, then day 30.
-  const nextDate = open.filter((x) => !x.clock.daysLate)
-    .map(({ c, clock }) => (Math.max(today(c.sample), c.filed) <= clock.lenderDue ? clock.lenderDue : clock.finalDue))
-    .sort((a, b) => a - b)[0];
-  const due = cases.reduce((n, c) => n + caseClock(c, Math.max(today(c.sample), c.filed)).amountOwed, 0);
-  // One dispute is open at a time: the one chosen, else one whose time is up, else the latest sent.
-  const shown = cases.find((c) => c.id === picked) ?? overdue[0]?.c ?? saved.cases.at(-1);
-  // The question sits at the top, so it is answered there: for the dispute on show, else the first whose time is up.
-  const asked = overdue.find((x) => x.c.id === shown?.id) ?? overdue[0];
+  const all = cases.map((c) => {
+    const now = Math.max(today(c.sample), c.filed);
+    return { c, today: now, clock: caseClock(c, now) };
+  });
+  const open = all.filter((x) => x.c.fixedOn === null);
+  const due = all.reduce((n, x) => n + x.clock.amountOwed, 0);
+  const step = nextStep(all, { letters: unsent.length, shown: picked, claiming, skipped });
+  const waiting = nextStep(all, { letters: 0, claiming: [], skipped: all.map((x) => x.c.id) });
+  const nextDate = 'until' in waiting ? waiting.until : undefined;
+  // One dispute is open at a time: the one chosen, else the one the next step is about, else the latest sent.
+  const shown = cases.find((c) => c.id === picked) ?? ('c' in step ? step.c : saved.cases.at(-1));
   const nextLetter = () => go({ name: 'letter', id: unsent[0]!.key });
   const edit = (c: Case, change: Partial<Case>) =>
     update((s) => ({ ...s, cases: s.cases.map((x) => (x.id === c.id ? { ...x, ...change } : x)) }));
   // A claim the borrower has edited comes back if the case is reopened.
   const close = (c: Case) => {
-    if (c.claim !== null) setKept((k) => ({ ...k, [c.id]: c.claim }));
+    setMoved(true);
+    setClaimed(null);
+    if (c.claim !== null && c.claimedOn === null) setKept((k) => ({ ...k, [c.id]: c.claim }));
     setPicked(c.id);
-    edit(c, { fixedOn: Math.max(today(c.sample), c.filed), claim: null });
+    edit(c, { fixedOn: Math.max(today(c.sample), c.filed), claim: c.claimedOn === null ? null : c.claim });
   };
   const claim = (c: Case) => {
+    setMoved(true);
+    setClaimed(null);
     setPicked(c.id);
-    setClaiming((x) => [...x.filter((id) => id !== c.id), c.id]);
+    if (c.fixedOn === null) setClaiming((x) => [...x.filter((id) => id !== c.id), c.id]);
     requestAnimationFrame(() => {
       const el = document.getElementById('claim');
       el?.scrollIntoView({ block: 'start' });
       el?.focus({ preventScroll: true });
     });
   };
+  // The text is kept as it was sent, and the page moves on to whatever is next.
+  const claimSent = (c: Case, body: string) => {
+    setClaimed({ id: c.id, before: c.claim });
+    setPicked(null);
+    edit(c, { claim: body, claimedOn: Math.max(today(c.sample), c.filed) });
+    window.scrollTo(0, 0);
+  };
+  const said = claimed && cases.find((c) => c.id === claimed.id && c.claimedOn !== null);
   const show = (c: Case) => {
     setPicked(c.id);
     // After the new card is on the page. On a phone it sits below the list.
@@ -73,12 +89,19 @@ export function Tracker() {
       card?.focus({ preventScroll: true });
     });
   };
+  const name = (c: Case) => c.lender ?? t('details.title');
   const samples = [...new Set(cases.flatMap((c) => (c.sample === null ? [] : [c.sample])))];
   return (
     <>
       <Title>{t('tracker.title')}</Title>
-      {/* A question to answer matters more than what was just done. */}
-      {!asked && <SentNote />}
+      {!moved && step.kind === 'wait' && <SentNote />}
+      {said && (
+        <DoneNote title={t('claim.sent', { who: said.lender ?? t('details.title') })} line={t('claim.sentLine')} undo={() => {
+          edit(said, { claim: claimed.before, claimedOn: null });
+          setClaimed(null);
+          claim({ ...said, claimedOn: null });
+        }} />
+      )}
       {deleted && <p className="notice" role="status">{t('tracker.deleted')}</p>}
       {!cases.length && (
         <section className="calm empty">
@@ -94,34 +117,62 @@ export function Tracker() {
         <section className="focus nextstep">
           <div className="says">
             <h2>{t('tracker.nextStep')}</h2>
-            {/* A dispute whose time is up comes before letters still to send. */}
-            {asked ? (
+            {step.kind === 'ask' && (
               <>
-                <p>{t('tracker.nextAsk', { who: asked.c.lender ?? t('details.title') })}</p>
+                <p>{t('tracker.nextAsk', { who: name(step.c) })}</p>
                 <div className="picks2">
-                  <button type="button" className="pick keep" onClick={() => close(asked.c)}>
+                  <button type="button" className="pick keep" onClick={() => close(step.c)}>
                     <b>{t('tracker.fixedYes')}</b><small>{t('tracker.fixedYesThen')}</small></button>
-                  <button type="button" className="pick dispute" aria-pressed={claiming.includes(asked.c.id) || asked.c.claim !== null}
-                    onClick={() => claim(asked.c)}>
-                    <b>{t('tracker.fixedNo')}</b><small>{t('tracker.fixedNoThen', { amount: money(asked.clock.amountOwed) })}</small></button>
+                  <button type="button" className="pick dispute" onClick={() => claim(step.c)}>
+                    <b>{t('tracker.fixedNo')}</b><small>{t('tracker.fixedNoThen', { amount: money(step.clock.amountOwed) })}</small></button>
                 </div>
               </>
-            ) : unsent.length > 0 ? (
+            )}
+            {(step.kind === 'claim' || step.kind === 'late') && (
+              <>
+                <p>{t(step.kind === 'claim' ? 'claim.ready' : 'claim.late',
+                  { who: name(step.c), n: step.clock.daysLate, amount: money(step.clock.amountOwed) })}</p>
+                <button type="button" className="button primary" onClick={() => claim(step.c)}>{t('claim.go')}<Icon name="down" /></button>
+                {step.kind === 'claim'
+                  ? <button type="button" className="link" onClick={() => close(step.c)}>{t('tracker.fixedEarly')}</button>
+                  : <button type="button" className="link" onClick={() => {
+                    setSkipped((x) => [...x, step.c.id]);
+                    setPicked(null);
+                  }}>{t('claim.skip')}</button>}
+              </>
+            )}
+            {step.kind === 'letter' && (
               <>
                 <p>{t('tracker.more', { n: unsent.length })}</p>
                 <button type="button" className="button primary" onClick={nextLetter}>{t('tracker.moreGo')}<Icon name="next" /></button>
               </>
-            ) : nextDate === undefined ? <p>{t('tracker.nextDone')}</p> : (
+            )}
+            {step.kind === 'wait' && (
               <>
-                <p>{t('tracker.nextWait', { date: longDate(lang, nextDate) })}</p>
-                <button type="button" className="button primary" onClick={() => downloadFile('dispute-dates.ics', calendarOf(open.map(({ c }) => {
-                  const who = c.lender ?? t('details.title');
-                  return { c, title21: t('tracker.event21', { who }), title30: t('tracker.event30', { who }) };
-                })), 'text/calendar;charset=utf-8')}><Icon name="clock" />{t('tracker.calendarAll')}</button>
+                <p>{t('tracker.nextWait', { date: longDate(lang, step.until) })}</p>
+                <button type="button" className="button primary" onClick={() => downloadFile('dispute-dates.ics',
+                  calendarOf(open.filter((x) => !x.clock.daysLate).map(({ c }) => {
+                    const who = name(c);
+                    return { c, title21: t('tracker.event21', { who }), title30: t('tracker.event30', { who }) };
+                  })), 'text/calendar;charset=utf-8')}><Icon name="clock" />{t('tracker.calendarAll')}</button>
                 <small>{t('tracker.calendarNote')}</small>
               </>
             )}
-            {asked && unsent.length > 0 && (
+            {step.kind === 'claimed' && (
+              <>
+                <p>{t('claim.wait', { who: name(step.c) })}</p>
+                <button type="button" className="button primary" onClick={() => close(step.c)}><Icon name="check" />{t('tracker.fixedEarly')}</button>
+                <small>{t('tracker.ombudsman')}</small>
+                <a className="link" href={OMBUDSMAN_URL} target="_blank" rel="noreferrer noopener">{t('tracker.ombudsmanGo')}</a>
+              </>
+            )}
+            {step.kind === 'done' && (
+              <>
+                <p>{t('tracker.nextDone')}</p>
+                <button type="button" className="button primary" onClick={() => go({ name: 'home' })}>{t('tracker.new')}<Icon name="next" /></button>
+              </>
+            )}
+            {'c' in step && unsent.length > 0 && (
               <button type="button" className="link" onClick={nextLetter}>{t('tracker.more', { n: unsent.length })} {t('tracker.moreGo')}</button>
             )}
           </div>
@@ -141,6 +192,8 @@ export function Tracker() {
             <div className="row">
               {[0, LENDER_DAYS, RESOLUTION_DAYS + 1, RESOLUTION_DAYS + 10].map((n) => (
                 <button key={n} type="button" aria-pressed={now === first + n} onClick={() => {
+                  setMoved(true);
+                  setClaimed(null);
                   update((s) => ({ ...s, jump: { ...s.jump, [id]: first + n - DEMO_DAY } }));
                   // What changed is in the panel above, which may be off the top of a phone.
                   requestAnimationFrame(() => {
@@ -158,11 +211,11 @@ export function Tracker() {
         <div className={`trackboard${all.length > 1 ? '' : ' single'}`}>
           {/* With one dispute there is nothing to pick from. */}
           {all.length > 1 && <Lanes all={all} shown={shown.id} show={show} />}
-          <CaseCard key={shown.id} c={shown} claiming={claiming.includes(shown.id)} calendar={!!asked || unsent.length > 0} edit={(x) => edit(shown, x)}
-            close={() => close(shown)} reopen={() => edit(shown, { fixedOn: null, claim: kept[shown.id] ?? null })} />
+          <CaseCard key={shown.id} c={shown} claiming={claiming.includes(shown.id)} calendar={step.kind !== 'wait'} claimSent={(body) => claimSent(shown, body)} edit={(x) => edit(shown, x)}
+            close={() => close(shown)} reopen={() => edit(shown, { fixedOn: null, claim: shown.claimedOn === null ? kept[shown.id] ?? null : shown.claim })} />
         </div>
       )}
-      {cases.length > 0 && (
+      {cases.length > 0 && step.kind !== 'done' && (
         <button type="button" className="button plain another" onClick={() => go({ name: 'home' })}>{t('tracker.new')}</button>
       )}
       <details className="data">
@@ -197,7 +250,7 @@ function Lanes({ all, shown, show }: { all: { c: Case; clock: ClockState }[]; sh
           const part = (from: number, to: number) => ({ x: from, width: Math.max(0, Math.min(day, to) - from) });
           return (
             <li key={c.id}><button type="button" aria-pressed={c.id === shown} onClick={() => show(c)}>
-              <span><b>{c.lender ?? t('details.title')}</b><small className={statusOf(c, clock)}>{c.fixedOn !== null ? t('tracker.st.fixed')
+              <span><b>{c.lender ?? t('details.title')}</b><small className={statusOf(c, clock)}>{c.fixedOn !== null || c.claimedOn !== null ? t(`tracker.st.${statusOf(c, clock)}`)
                 : clock.daysLate ? t('tracker.laneLate', { n: clock.daysLate })
                   : t('tracker.laneWait', { n: day, left: clock.daysLeft ? t('tracker.daysLeft', { n: clock.daysLeft }) : t('tracker.lastDay') })}</small></span>
               <span className="quiet">{t(`err.${c.errorType}`)}</span>
@@ -219,8 +272,8 @@ function Lanes({ all, shown, show }: { all: { c: Case; clock: ClockState }[]; sh
   );
 }
 
-function CaseCard({ c, claiming, calendar, edit, close, reopen }: {
-  c: Case; claiming: boolean; /** The panel above is busy with something else, so the dates are offered here. */ calendar: boolean; edit: (x: Partial<Case>) => void; close: () => void; reopen: () => void;
+function CaseCard({ c, claiming, calendar, edit, close, reopen, claimSent }: {
+  c: Case; claiming: boolean; /** The panel above is busy with something else, so the dates are offered here. */ calendar: boolean; edit: (x: Partial<Case>) => void; close: () => void; reopen: () => void; claimSent: (body: string) => void;
 }) {
   const { t, lang, update, today } = useApp();
   const now = Math.max(today(c.sample), c.filed);
@@ -261,7 +314,7 @@ function CaseCard({ c, claiming, calendar, edit, close, reopen }: {
       )}
       {c.fixedOn === null && !late && (
         <div className="stack">
-          <p>{t('tracker.waitText', { date: longDate(lang, now <= clock.lenderDue ? clock.lenderDue : clock.finalDue) })}</p>
+          <p>{t('tracker.waitText', { date: longDate(lang, now < clock.lenderDue ? clock.lenderDue : clock.finalDue) })}</p>
           <div className="row wide">
           <button type="button" className="button plain" onClick={close}><Icon name="check" />{t('tracker.fixedEarly')}</button>
           {calendar && <button type="button" className="button plain" onClick={() => downloadFile('dispute-dates.ics',
@@ -271,7 +324,7 @@ function CaseCard({ c, claiming, calendar, edit, close, reopen }: {
           {calendar && <p className="quiet">{t('tracker.calendarNote')}</p>}
         </div>
       )}
-      {late && (c.fixedOn !== null || claiming || c.claim !== null) && <Claim c={c} clock={clock} now={now} edit={edit} />}
+      {late && (c.fixedOn !== null || claiming || c.claim !== null) && <Claim c={c} clock={clock} now={now} edit={edit} onSent={claimSent} />}
       <details>
         <summary>{t('tracker.moreOptions')}</summary>
         <h3>{t('tracker.letter')}</h3>
@@ -306,9 +359,11 @@ function FixedOn({ c, now, edit }: { c: Case; now: number; edit: (x: Partial<Cas
   );
 }
 
-function Claim({ c, clock, now, edit }: { c: Case; clock: ClockState; now: number; edit: (x: Partial<Case>) => void }) {
-  const { t } = useApp();
-  const [copied, setCopied] = useState<boolean | null>(null);
+function Claim({ c, clock, now, edit, onSent }: {
+  c: Case; clock: ClockState; now: number; edit: (x: Partial<Case>) => void; onSent: (body: string) => void;
+}) {
+  const { t, lang } = useApp();
+  const [opened, setOpened] = useState<'no' | 'yes' | 'copied' | 'failed'>('no');
   const [email, setEmail] = useState(c.route === 'bureau' ? BUREAU_EMAIL : '');
   const built = buildClaim({
     lender: c.lender, accountType: c.accountType, last4: c.last4, sentLetter: c.letters.lender ?? c.letters.bureau ?? '',
@@ -320,18 +375,37 @@ function Claim({ c, clock, now, edit }: { c: Case; clock: ClockState; now: numbe
   return (
     <section className="claim" id="claim" tabIndex={-1}>
       <h3>{t('tracker.claimTitle')}</h3>
+      {/* The same two steps as a letter: send it, then say so. */}
+      {c.claimedOn !== null ? (
+        <p className="fixed"><Icon name="check" />{t('claim.sentOn', { date: longDate(lang, c.claimedOn) })}</p>
+      ) : (
+        <div className="nextbar send" data-testid="claimbar">
+          <div className="done"><p role="status">{opened === 'no' ? t('claim.now')
+            : `${opened === 'copied' ? `${t('letter.copied')} ` : opened === 'failed' ? `${t('app.copyFailed')} ` : ''}${t('letter.step2')}`}</p></div>
+          <div className="two">
+            <a className={`button ${opened === 'no' ? 'primary' : 'plain'} ${ready ? '' : 'off'}`} role="link" aria-disabled={!ready} href={ready ? mail.href : undefined}
+              onClick={() => {
+                if (!ready) return;
+                setOpened('yes');
+                if (mail.short) void copyText(body).then((ok) => setOpened(ok ? 'copied' : 'failed'));
+              }}><Icon name="mail" />{t('letter.openMail')}</a>
+            <button type="button" className={`button ${opened === 'no' ? 'plain' : 'primary'}`} data-testid="claimsent" onClick={() => onSent(body)}>
+              {t(opened === 'no' ? 'letter.sentAlready' : 'letter.sent')}</button>
+          </div>
+        </div>
+      )}
       <label><span className="sr">{t('tracker.claimText')}</span>
-        <textarea lang="en" rows={9} value={body} spellCheck={false} data-testid="claim"
+        <textarea lang="en" rows={9} value={body} readOnly={c.claimedOn !== null} spellCheck={false} data-testid="claim"
           onChange={(e) => edit({ claim: e.target.value })} /></label>
-      {c.claim !== null && <button type="button" className="link" onClick={() => edit({ claim: null })}>{t('letter.reset')}</button>}
-      <label><span>{t('tracker.claimEmail')}</span>
-        <input type="email" value={email} autoComplete="off" onChange={(e) => setEmail(e.target.value)} /></label>
-      {!ready && <p className="error" role="status">{t('letter.badEmail')}</p>}
-      <a className={`button primary ${ready ? '' : 'off'}`} role="link" aria-disabled={!ready} href={ready ? mail.href : undefined}
-        onClick={() => {
-          if (ready && mail.short) void copyText(body).then(setCopied);
-        }}><Icon name="mail" />{t('letter.openMail')}</a>
-      {mail.short && <p className="note" role="status">{t(copied === null ? 'letter.mailLong' : copied ? 'letter.copied' : 'app.copyFailed')}</p>}
+      {c.claim !== null && c.claimedOn === null && <button type="button" className="link" onClick={() => edit({ claim: null })}>{t('letter.reset')}</button>}
+      {c.claimedOn === null && (
+        <>
+          <label><span>{t('tracker.claimEmail')}</span>
+            <input type="email" value={email} autoComplete="off" onChange={(e) => setEmail(e.target.value)} /></label>
+          {!ready && <p className="error" role="status">{t('letter.badEmail')}</p>}
+          {mail.short && <p className="note">{t('letter.mailLong')}</p>}
+        </>
+      )}
       <div className="row">
         <CopyButton text={body} label={t('letter.copyAll')} />
         <button type="button" className="button plain" onClick={() =>

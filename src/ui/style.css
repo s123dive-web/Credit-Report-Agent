@@ -177,6 +177,8 @@ pre { white-space: pre-wrap; font: inherit; background: var(--paper); padding: v
 .justsent p { line-height: 1.35; }
 
 /* Tracker */
+.claim .nextbar { margin-inline: calc(-1 * var(--s4)); border-inline: 0; border-radius: 0; }
+.nextstep a.link { display: inline-flex; align-items: center; }
 .nextstep small { color: #b9c6d6; font-size: 0.9375rem; }
 .tag { justify-self: start; border: 1.5px dashed var(--slate); border-radius: 1rem; padding: 0 var(--s3); color: var(--slate); font-weight: 600; }
 .ring { position: relative; width: 12rem; max-width: 100%; margin: 0 auto; display: grid; place-items: center; }
@@ -699,6 +701,7 @@ details.send summary small { color: var(--soft); font-weight: 400; font-size: 0.
   .nextbar { position: sticky; top: 0; z-index: 3; }
   html:has(.nextbar) { scroll-padding-block: 6.5rem 1rem; }
   html:has(.nextbar.send) { scroll-padding-top: 9rem; }
+  html:has(.claim .nextbar) { scroll-padding-top: 1rem; } /* the claim brings its own bar along */
   body:has(.nextbar) .agent { position: static; } /* one pinned bar at a time */
 }
 /* With very large text the bar would cover the page, so it stays under the headline. */
