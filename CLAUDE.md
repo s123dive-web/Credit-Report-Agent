@@ -1,0 +1,99 @@
+# Credit Report Dispute Agent
+
+## Accuracy rules (these override convenience at every step)
+
+- Verify before claiming. Never say a build, test or deploy passed unless you ran it and saw it pass.
+- If you have not checked something, write "not verified" next to it.
+- If something is missing or unclear, ask the owner. Do not invent facts, URLs, email addresses, legal rules or API details.
+- Check the current official docs for every library, SDK and hosting feature before writing code against it.
+- The legal facts in "Legal facts" below are the only regulatory claims the app may make. Do not add others.
+
+If instructions conflict: safety items M1 to M14, then the exact check definitions and `sample-data/answer-key.json`, then the version split, then everything else. Still in conflict: stop and ask.
+
+## Run mode
+
+AUTO (owner's decision, 25 December 2026). Run phases 2 to 5 without stopping, `npm run verify` after each. Stop after phase 5; version 2 is not built.
+Never push to `main`. Never weaken, skip or delete a test to get a pass. Never write a key to a file.
+
+## What it does
+
+A borrower in India uploads a CIBIL report PDF. The app reads it, checks every entry, asks one plain question at a time, drafts the dispute, and tracks the 30-day deadline up to the Rs 100-a-day claim. The borrower sends everything themselves. That is version 1; the escalation ladder, Ombudsman draft, recheck and reply reader are version 2 and are not built now.
+
+## Architecture decisions
+
+- React + Vite + TypeScript, mobile first (360 px). One small serverless API on Vercel in the same repo.
+- All rule checks run in the browser on real values (`src/core/`). No AI in checks, routes, dates, money, questions or the glossary.
+- AI is called only from the backend, with masked text, one account per call, never the personal, contact or employment sections. It may fill unread fields, raise `ask` items and word letters. It can never mark an entry wrong or remove a flag.
+- `null` means the report shows a dash. A field the reader could not read is listed in `account.unread`; a check that needs it is skipped and reported, never guessed.
+- Storage is the browser only. Cases in localStorage, a report in progress in sessionStorage, the token map in memory.
+- `api/` and the `src/core/` files it imports run unbundled on the server: relative imports there end in `.js`.
+- TypeScript is held below 6.1 because typescript-eslint requires it.
+
+Design choices made where the brief left room:
+- An entry marked not the borrower's gets that one flag; other questions about it are dropped.
+- Same-seriousness types: the closing-date problems (`balance_after_closure`, `closing_date_before_opening_date`) sort with "closed loans still open".
+- A trailing account suffix means a dash and one or two digits.
+- `Settled` and `Written-off` match inside longer wording too, such as "Post Write-off Settled" (owner approved).
+- The upload line reads "We don't store your credit report. Its text is sent to an AI service with your personal details hidden." (owner approved; one report takes several calls, so "sent once" was not true).
+
+## Folders
+
+```
+sample-data/        five made-up reports, answer key, generator (do not edit)
+src/config.ts       product name, limits, bureau contacts
+src/core/           types, dates, clock, routes, engine, mask, letters, AI rechecks (no React, no network)
+src/pdf/            positional reading and the label parser
+src/ai/             the browser's calls to our own backend
+src/ui/             screens and components
+src/store/          localStorage and sessionStorage
+src/i18n/           strings and glossary, one file per language
+src/data/           sample mode; AI wording for sample letters once the owner has run the script
+api/                three fixed tasks; api/_lib holds prompts, checks, limits and the provider adapter
+tests/              unit, answer-key, browser; live needs the owner's key
+scripts/            secret scan, sample letters
+docs/               screenshots, demo script
+```
+
+Data schema: `src/core/types.ts`. API (all POST, JSON, same origin): `/api/read-repair`, `/api/review`, `/api/write-letter`.
+Screens: Home, Sample picker, Upload, Read check, Report cards, Questions, Result, Letter and Send, Tracker, plus the Agent strip on every screen once a report is loaded.
+
+## Legal facts
+
+- RBI circular RBI/2023-24/72, 26 October 2023: a complaint must be resolved within 30 calendar days of filing; the lender gets 21, the bureau the remaining 9.
+- After 30 days the borrower is owed Rs 100 per calendar day of delay, payable within 5 working days of resolution. If wrongly denied, the borrower can go to the RBI Ombudsman.
+- Not covered: how the score is calculated, or matters already before a court or forum.
+- CIBIL's online dispute route accepts only reports from the past 60 days. CIBIL cannot change data without the lender confirming, so the lender letter is always produced.
+- CIBIL channels: online portal, CIBILinfo@transunion.com, 1800 209 0209. An emailed complaint asks for name, date of birth, gender, contact details, ID proof, address and a description.
+- Integrated Ombudsman Scheme, 2026: in force from 1 July 2026, covers banks, certain NBFCs and Credit Information Companies, free. Complain to the lender or bureau first and keep proof; not accepted before 30 days have passed. Online at https://cms.rbi.org.in. Say "do not wait, there is a time limit" with no figure.
+
+Not verified, never state as fact: whether an emailed bureau complaint starts the clock; the dispute portal's exact URL; lenders' escalation levels or email addresses; today's CIBIL report layout; the Ombudsman time limit.
+
+Every screen with a draft shows: "This tool drafts documents for you to review and send. It is not legal or financial advice."
+
+## Requirements checklist and trace
+
+Status `done` means the named tests passed in `npm run verify`. Browser tests are in `tests/browser/`, by number or title; unit tests in `tests/unit/`.
+
+| Item | Proof | Status |
+|---|---|---|
+| M1 Mask before anything leaves the device | `mask.test.ts`; `ai-client.test.ts` "holds nothing personal"; browser 9 | done |
+| M2 Every flag tied to the report | `engine.test.ts` "rejects a flag with no source"; answer-key test | done |
+| M3 Rules recheck the AI | `api.test.ts` "what each task keeps"; `ai-client.test.ts` "repairing a field", "the review can only ask" | done |
+| M4 Nothing disputed without a yes | `flow-letters.test.ts`; browser 1 | done |
+| M5 Letters say only what was confirmed | `flow-letters.test.ts`; `api.test.ts` "refuses invented facts, law, blame and proof" | done |
+| M6 No disputing true entries | `flow-letters.test.ts` "closes a confirmed-correct entry" | done |
+| M7 Bad uploads handled kindly | `pdf.test.ts`; browser 5, "a locked PDF", 2 (sample 5) | done |
+| M8 Backend cannot be abused | `api.test.ts` "the backend cannot be abused", "daily limits" | done |
+| M9 Report text is data | `pdf.test.ts` "is not steered by text written for an AI"; `api.test.ts` "sends the prompt from the server" | done |
+| M10 Nothing sent without a tap | browser 1; the `watch` fixture fails any test that leaves the site | done |
+| M11 No secret in repo, client or logs | `npm run scan:secrets`; `api.test.ts` "logs codes and counts only" | done |
+| M12 Never a blank screen | browser 4, 8, "a crash shows a plain screen", "the page says it is loading" | done |
+| M13 Never trapped, no repeated work | browser 7, "a slow AI service"; `recovery.spec.ts` | done |
+| M14 Only verified legal statements | `strings.test.ts` reviewed list | done |
+| M15 Verdict first | browser 1, 2 | done |
+| M16 Tap to explain, both languages | `strings.test.ts`; browser "M16" | done |
+| M17 CIBIL only, and says so | browser 1, 5; `pdf.test.ts` | done |
+
+The live AI path and the deployed link are not verified: only the owner can run them.
+
+M18 to M20 are version 2.
