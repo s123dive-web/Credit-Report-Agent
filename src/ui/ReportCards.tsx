@@ -89,33 +89,15 @@ export function ReportCards({ at }: { at?: string }) {
             ))}
           </div>
         </div>
-        <div className="go">
-          {/* Pinned to the bottom of a phone, beside the headline on a wide screen. */}
-          <div className={`dock pinned${!stale && (letters > 0 || open.length < flags.length) ? ' now' : ''}`}>
-            {stale ? (
-              <div className="row">
-                <PickPdf look="primary" label={t('report.uploadFresh')} />
-                <button type="button" className="button plain" onClick={() => go({ name: 'samples' })}>{t('report.tryAnother')}</button>
-              </div>
-            ) : (
-              <>
-                {letters > 0 && <p className="still" role="status">{t(open.length ? 'report.readySoFar' : 'report.ready', { n: letters })}</p>}
-                <div className="row">
-                  {open.length > 0 && (
-                    <button type="button" className="button primary" onClick={() => {
-                      setFilter(null);
-                      setTarget({ key: open[0]!.key });
-                    }}>{t(letters ? 'report.nextFinding' : 'report.start', { n: open.length })}<Icon name="down" /></button>
-                  )}
-                  {(letters > 0 || !open.length) && (
-                    <button type="button" className={`button ${open.length ? 'plain' : 'primary'}`} onClick={() => onward()}>
-                      {t(!letters ? 'report.toResult' : open.length ? 'report.skipTo' : 'report.send', { n: letters })}<Icon name="next" /></button>
-                  )}
-                </div>
-              </>
-            )}
+        {stale ? (
+          <div className="go">
+            <div className="row">
+              <PickPdf look="primary" label={t('report.uploadFresh')} />
+              <button type="button" className="button plain" onClick={() => go({ name: 'samples' })}>{t('report.tryAnother')}</button>
+            </div>
           </div>
-          {!stale && sample !== null && open.length > 0 && (
+        ) : sample !== null && flags.length > 0 && (
+          <div className="go">
             <div className="shortcut">
               <button type="button" className="link" onClick={() => {
                 setSession(sampleAnswers);
@@ -123,9 +105,30 @@ export function ReportCards({ at }: { at?: string }) {
               }}>{t('dash.fill')}</button>
               <p>{t('dash.fillNote')}</p>
             </div>
+          </div>
+        )}
+      </section>
+      {/* The next step: under the headline, then at the top of the screen while the findings are answered. Never at the bottom. */}
+      {!stale && (
+        <div className={`nextbar${open.length ? '' : ' ready'}`} data-testid="nextbar">
+          <div className="done">
+            <p role="status">{!flags.length ? t('report.nothing') : open.length ? t('report.answered', { done: flags.length - open.length, n: flags.length })
+              : letters ? t('report.ready', { n: letters }) : t('report.allAnswered')}</p>
+            {letters > 0 && open.length > 0 && (
+              <button type="button" className="link" onClick={() => onward()}>{t('report.skipTo', { n: letters })}</button>
+            )}
+          </div>
+          {open.length > 0 ? (
+            <button type="button" className="button primary" onClick={() => {
+              setFilter(null);
+              setTarget({ key: open[0]!.key });
+            }}>{t(open.length < flags.length ? 'report.nextFinding' : 'report.start', { n: open.length })}<Icon name="down" /></button>
+          ) : (
+            <button type="button" className="button primary" onClick={() => onward()}>
+              {t(letters ? 'report.send' : 'report.toResult', { n: letters })}<Icon name="next" /></button>
           )}
         </div>
-      </section>
+      )}
       {/* What was read, in place of a stop to confirm it. */}
       {sample === null && (
         <div className="notice readline">

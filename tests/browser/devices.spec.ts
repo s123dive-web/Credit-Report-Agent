@@ -114,19 +114,29 @@ test('the tracker says what to do next', async ({ page }) => {
 });
 
 for (const [width, height] of [[360, 740], [830, 910], [1366, 768], [1920, 1080]] as const) {
-  test(`after the last answer, the next step is in view at ${width}x${height}`, async ({ page }) => {
+  test(`the next step is at the top, and answering moves nothing, at ${width}x${height}`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await openSample(page, 2);
-    const yes = page.locator('.pick.dispute');
-    for (let i = 0; i < await yes.count(); i++) {
-      await yes.nth(i).click();
-      const next = page.getByRole('button', { name: i < 2 ? `Confirm ${2 - i} more` : 'Next: read and send 3 letters' });
-      await expect(next).toBeInViewport({ ratio: 1 });
-      // The two choices sit side by side.
-      if (i < 2) expect((await next.boundingBox())!.y).toBe((await page.getByRole('button', { name: /^Skip to my/ }).boundingBox())!.y);
+    const bar = page.getByTestId('nextbar');
+    // On the first screen, before any scrolling.
+    await expect(bar.getByRole('button', { name: 'Confirm 3 findings' })).toBeInViewport({ ratio: 1 });
+    await expect(bar).toContainText('0 of 3 answered');
+    for (let i = 0; i < 3; i++) {
+      await bar.locator('.primary').click();
+      const yes = page.locator('.finding[data-state=open] .pick.dispute').first();
+      const key = await yes.locator('xpath=ancestor::*[@data-testid][1]').getAttribute('data-testid');
+      const card = page.getByTestId(key!);
+      await expect(card).toBeInViewport();
+      const top = async () => [(await card.boundingBox())!.y, (await bar.boundingBox())!.y, (await bar.boundingBox())!.height];
+      const before = await top();
+      await yes.click();
+      await expect(bar.locator('.primary')).toHaveText(i < 2 ? `Confirm ${2 - i} more` : 'Read and send 3 letters');
+      await expect(bar.locator('.primary')).toBeInViewport({ ratio: 1 });
+      expect(await top()).toEqual(before);
     }
     await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
-    await expect(page.getByRole('button', { name: 'Next: read and send 3 letters' })).toBeInViewport({ ratio: 1 });
+    expect((await bar.boundingBox())!.y).toBe(0);
+    await expect(bar).toContainText('All answered. 3 letters are ready.');
     await fits(page);
   });
 }

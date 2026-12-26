@@ -63,7 +63,7 @@ test('changing an answer removes the letter', async ({ page }) => {
   // It opens the report at that finding, where the other answer is one tap away.
   await expect(right(page, 'A1:balance_after_closure')).toBeInViewport();
   await right(page, 'A1:balance_after_closure').click();
-  await page.locator('.dock .primary').click();
+  await page.locator('.nextbar .primary').click();
   await expect(page.getByRole('heading', { level: 1 })).toContainText('Your letter about MALWA');
   await page.getByRole('button', { name: 'See all results' }).click();
   await expect(page.getByText('A correct entry cannot be removed by disputing it')).toBeVisible();
