@@ -37,7 +37,7 @@ export async function shot(page: Page, name: string) {
   if (process.env.SCREENS) await page.screenshot({ path: `docs/screens/${name}.png`, fullPage: false });
 }
 export async function openSample(page: Page, id: number) {
-  await page.goto('/#/samples');
+  await page.goto('./#/samples');
   await page.locator('.picker button').nth(id - 1).click();
   await page.getByRole('button', { name: 'Yes, that looks right' }).click();
   await expect(page.getByTestId('verdict')).toBeVisible();

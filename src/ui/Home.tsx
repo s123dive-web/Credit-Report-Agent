@@ -1,3 +1,4 @@
+import { AI_ON } from '../ai/switch';
 import { SAMPLE_IDS, sampleInput, sampleReport } from '../data/samples';
 import type { StringKey } from '../i18n/en';
 import { newSession, useApp } from './app';
@@ -22,7 +23,7 @@ export function Home() {
           go({ name: 'upload' });
         }}>{t('home.upload')}</button>
       </div>
-      <p className="quiet">{t('home.scope')} {t('home.privacy')}</p>
+      <p className="quiet">{t('home.scope')} {t(AI_ON ? 'home.privacy' : 'home.privacyLocal')}</p>
       <h2>{t('home.why')}</h2>
       <dl className="facts">
         {(['days', 'rupees', 'complaints'] as const).map((k) => (

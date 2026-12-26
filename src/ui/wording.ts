@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { wordLetter } from '../ai/client';
+import { AI_ON } from '../ai/switch';
 import { LETTER_NEVER_BY_AI } from '../core/ai-checks';
 import { enquirySentence, type LetterContext } from '../core/letters';
 import { useApp } from './app';
@@ -12,7 +13,7 @@ export function useWording(key: string, ctx: LetterContext): { busy: boolean; ca
   const { session, setSession, saved } = useApp();
   const s = session!;
   const controller = useRef<AbortController | null>(null);
-  const needed = s.sample === null && !s.aiOff && ctx.report.personal.name !== null
+  const needed = AI_ON && s.sample === null && !s.aiOff && ctx.report.personal.name !== null
     && ctx.flag.error_type !== LETTER_NEVER_BY_AI && s.wording[key] === undefined;
 
   useEffect(() => {

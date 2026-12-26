@@ -1,4 +1,4 @@
-// Fails if anything that looks like a key is in the repo's files or in the built client (dist/).
+// Fails if anything that looks like a key is in the repo's files or in the built clients (dist/, dist-pages/).
 import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
@@ -23,11 +23,11 @@ const walk = (dir) =>
 
 const git = (...args) => execFileSync('git', args, { encoding: 'utf8' }).split('\0').filter(Boolean);
 const repoFiles = git('ls-files', '-z', '--cached', '--others', '--exclude-standard').filter(existsSync);
-if (!existsSync('dist')) {
-  console.error('scan-secrets: dist/ is missing. Run the build first.');
+if (!existsSync('dist') || !existsSync('dist-pages')) {
+  console.error('scan-secrets: a build is missing. Run "npm run build" and "npm run build:pages" first.');
   process.exit(1);
 }
-const clientFiles = walk('dist');
+const clientFiles = [...walk('dist'), ...walk('dist-pages')];
 
 const hits = [];
 const scan = (files, patterns) => {

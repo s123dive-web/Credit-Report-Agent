@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { AiOff, pool, repair, reviewAccount } from '../ai/client';
+import { AI_ON } from '../ai/switch';
 import type { AiNote } from '../core/flow';
 import { Masker } from '../core/mask';
 import { PdfError, readPdf } from '../pdf/extract';
@@ -74,6 +75,13 @@ export function Upload() {
       const session = newSession({ report, sample: null, input: {} });
       update((s) => ({ ...s, unfinishedUpload: true }));
 
+      if (!AI_ON) {
+        // Not a fault to report: this site has no AI, so the rules and the standard letters are the whole of it.
+        startSession({ ...session, aiOff: true });
+        go({ name: 'check' });
+        return;
+      }
+
       const ai = new AbortController();
       const signal = AbortSignal.any([all.signal, ai.signal]);
       const list = accounts.map((a) => ({ who: a.account.member_name ?? '–', state: 'wait' as State }));
@@ -137,8 +145,8 @@ export function Upload() {
           }} />
         </label>
         <button type="button" className="button plain" onClick={() => go({ name: 'samples' })}>{t('home.sample')}</button>
-        <p className="quiet">{t('home.privacy')}</p>
-        <p className="quiet">{t('upload.private')}</p>
+        <p className="quiet">{t(AI_ON ? 'home.privacy' : 'home.privacyLocal')}</p>
+        <p className="quiet">{t(AI_ON ? 'upload.private' : 'upload.privateLocal')}</p>
       </>
     );
   }

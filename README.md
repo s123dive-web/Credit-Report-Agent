@@ -55,20 +55,38 @@ Plain code decides everything that matters: which entries look wrong, dates, mon
 
 If the AI is slow, down, switched off or wrong, the app carries on with its rules and template letters, and says so.
 
-## Put it online (Firebase App Hosting)
+## Put it online (GitHub Pages, free)
 
-Deployment is from GitHub only. Firebase watches `main` and puts every change to it online by itself. There is no deploy command, no command-line login and no deploy key.
+This is how the live site runs now. It needs no server, card, key or login, and it has **no live AI**: the rules, questions, letters and tracker all run in the browser, and letters use the standard wording.
+
+1. Once only: in GitHub, open **Settings → Pages → Build and deployment** and set **Source** to **GitHub Actions**.
+2. Every push to `main` then runs all the tests and, only if they pass, puts that same build online.
+
+The address is https://s123dive-web.github.io/Credit-Report-Agent/. If the first `deploy` job failed because Pages was off, turn it on and choose **Re-run failed jobs** in the Actions tab.
+
+| Command | Build | AI |
+|---|---|---|
+| `npm run build:pages` | `dist-pages/`, for GitHub Pages | left out; nothing is sent |
+| `npm run build` and `npm start` | `dist/` and `server/` | on, once a key is set |
+
+## Later: turn the AI on (Firebase App Hosting)
+
+The AI needs a server to keep the key secret, which GitHub Pages does not have. The server is in this repository and its tests run on every push, so turning it on needs settings, not code. Firebase then serves the whole site at its own address.
+
+Deployment is still from GitHub only. Firebase watches `main` and puts every change to it online by itself. There is no deploy command, no command-line login and no deploy key.
 
 1. In the [Firebase console](https://console.firebase.google.com/), create a project. Sign in with the Google account that should own it.
-2. Open **Hosting & Serverless → App Hosting** and choose **Get started**. App Hosting needs the pay-as-you-go **Blaze** plan, so Firebase asks for a billing account. Set a budget alert in Google Cloud Billing; an alert warns you but does not stop spending.
+2. Open **Hosting & Serverless → App Hosting** and choose **Upgrade project** or **Get started**. App Hosting needs the pay-as-you-go **Blaze** plan, so Firebase asks for a billing account. Set a budget alert in Google Cloud Billing; an alert warns you but does not stop spending.
 3. Choose a region, then connect GitHub and allow the Firebase app on this repository only.
 4. Set the root directory to `/`, the live branch to `main`, leave automatic rollouts on, and choose **Node.js 22**.
-5. Choose **Finish and deploy**. The address is shown when the rollout ends. Samples and rules-only uploads work now.
+5. Choose **Finish and deploy**. The address is shown when the rollout ends. Samples and rules-only uploads work at once.
 6. To turn on the AI, first create a secret named `AI_API_KEY` in [Secret Manager](https://console.cloud.google.com/security/secret-manager) and paste the key there.
 7. In the App Hosting backend, open **Settings → Environment → Add new**. Add `AI_API_KEY` as type **Secret**, and the other names below as standard variables. Choose **Save and deploy**.
 8. **Set a monthly spending limit with your AI provider.** The app has its own limits, but only that one is certain. For Claude it is on the [spend limits page](https://platform.claude.com/settings/spend-limits).
 
 Firebase does not wait for the tests in GitHub Actions. To keep a failing change off the live site, protect `main` in GitHub (**Settings → Rules**): require a pull request and the `verify` check.
+
+When the Firebase site is the live one, remove the `deploy` job from `.github/workflows/verify.yml`, so there are not two live sites.
 
 `apphosting.yaml` runs a single server instance, so the daily AI limits are counted in one place. They reset when that instance restarts. For counts that last, create a Redis database at [Upstash](https://upstash.com/) and add its two values, the token as a secret.
 
@@ -112,6 +130,8 @@ Both cost a small amount of AI usage.
 
 ## Privacy
 
+On the GitHub Pages site nothing from the report leaves the browser. The points about the AI service and the server below apply only when the AI is turned on.
+
 - The PDF and its password stay in the browser.
 - Name, date of birth, address, PAN, Aadhaar, phone, email and account numbers are replaced with stand-ins before any text is sent. If the borrower's name cannot be read, nothing is sent.
 - One entry is sent at a time. The personal, contact and employment sections are never sent.
@@ -125,13 +145,15 @@ Both cost a small amount of AI usage.
 - CIBIL reports only. Scanned PDFs are not supported.
 - The samples follow CIBIL's published guides from 2013 to 2017. A report downloaded today may look different; fields that cannot be found are shown as unread, never guessed.
 - Letters are in English, in the Hindi version too. The AI's "please check this" notes are also in English.
-- The tracker lives in one browser, unencrypted.
+- The tracker lives in one browser, unencrypted. Other sites under `s123dive-web.github.io` share that browser storage, so publish only trusted projects there.
+- GitHub Pages cannot send the site's security headers. The page carries the ones it can; the block on other sites framing it is lost.
 - A payment grid with any unclear mark is skipped whole.
 
 ## Not verified
 
 - The live AI path, and each provider with a real key.
-- The deployment on Firebase, and the link on a phone. The build steps were rehearsed in a clean copy, not on Google's servers.
+- The GitHub Pages link on a phone.
+- The deployment on Firebase. The build steps were rehearsed in a clean copy, not on Google's servers.
 - The layout of a CIBIL report downloaded today.
 - The address of CIBIL's dispute portal, in `src/config.ts`. It came from a web search and was not opened.
 - Whether an emailed complaint to CIBIL starts the 30-day clock. The app says so, and suggests the portal.
