@@ -3,7 +3,7 @@ import { answerAll, expect, expected, fits, openSample, results, shot, test, tou
 // CSS sizes. The two foldable sizes are close to an OnePlus Open, not measured on one.
 const SCREENS = {
   'small phone': [320, 568], 'Android phone': [412, 915], 'iPhone': [390, 844], 'phone on its side': [844, 390],
-  'foldable, closed': [411, 930], 'foldable, open': [830, 910], 'tablet': [820, 1180], 'tablet on its side': [1180, 820],
+  'foldable, closed': [411, 930], 'foldable, open': [830, 910], 'foldable, open, small text': [980, 850], 'tablet': [820, 1180], 'tablet on its side': [1180, 820],
   'laptop': [1366, 768], 'desktop': [1920, 1080], 'large monitor': [2560, 1440],
 } as const;
 
@@ -23,6 +23,27 @@ for (const [name, [width, height]] of Object.entries(SCREENS)) {
     });
   });
 }
+
+test('Home has no empty block between its sections, and an answer there moves nothing', async ({ page }) => {
+  for (const [width, height] of [[360, 740], [830, 910], [980, 850], [1366, 768], [1920, 1080]] as const) {
+    await page.setViewportSize({ width, height });
+    await page.goto('/');
+    await page.reload();
+    // From the last thing in a band to the edge of that band.
+    const empty = await page.locator('.home .band').evaluateAll((bands) => bands.map((band) => {
+      const last = Math.max(...[...band.querySelectorAll('p, li, button, label, figure, dd')].map((e) => e.getBoundingClientRect().bottom));
+      return Math.round(band.getBoundingClientRect().bottom - last);
+    }));
+    expect(Math.max(...empty), `${width}: ${empty.join(', ')}`).toBeLessThanOrEqual(64);
+    const card = page.locator('.example .entry');
+    // Its place on the page, because reaching the button may scroll a small screen.
+    const place = () => card.evaluate((e) => { const r = e.getBoundingClientRect(); return [r.x, r.y + scrollY, r.width, r.height].map(Math.round); });
+    const before = await place();
+    await card.getByRole('button').first().click();
+    await expect(page.locator('.after-entry')).toBeVisible();
+    expect(await place(), String(width)).toEqual(before);
+  }
+});
 
 test('the layout uses the room it has', async ({ page }) => {
   await openSample(page, 2);

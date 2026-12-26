@@ -121,11 +121,12 @@ The owner's standing rules, each learned from feedback and shipped here. Follow 
 **Look**
 - A few colours with fixed meanings, and named values for colour, spacing and corners. Never colour alone: add an icon or a word.
 - One dark or solid panel per screen, for the main message.
+- No large empty blocks: at most 64 px from the last item of a section to its edge, at every width. Side-by-side columns start at the same top line, so an answer opens below and moves nothing.
 - Nothing jumps when answering. Motion is short and respects reduced motion. Never fade a button's background while its text colour changes.
 - Take ideas from good apps in the same field; do not copy their design, words or brand.
 
 **Every screen and everyone**
-- Design at 360 px first and add columns only when there is room. Test small phone, phone, phone on its side, foldable closed and open, tablet both ways, laptop, desktop and large monitor.
+- Design at 360 px first and add columns only when there is room. Test small phone, phone, phone on its side, foldable closed and open (also at about 980 px wide, where the desktop layout begins), tablet both ways, laptop, desktop and large monitor.
 - No sideways scroll, no cut-off words, no number split across lines. Pin nothing on a short screen. Unfolding or turning keeps answers and place.
 - Buttons and links at least 48 px high, body text 16 px, helper text 14 px. Only chart and step labels may be 12 px.
 - WCAG 2.2 AA checked by a tool on every screen and language. Works by keyboard alone, and at twice the text size. A new screen opens at its top with focus on its heading.
@@ -178,7 +179,7 @@ Status `done` means the named tests passed in `npm run verify`. The GitHub Pages
 | M16 Tap to explain, both languages | `strings.test.ts`; browser "M16" | done |
 | M17 CIBIL only, and says so | browser 1, 5; `pdf.test.ts` | done |
 
-Screen sizes are proved by `tests/browser/devices.spec.ts` (11 sizes, Chromium only). Safari and real devices are not verified.
+Screen sizes are proved by `tests/browser/devices.spec.ts` (12 sizes, Chromium only). Safari and real devices are not verified.
 
 The live AI path is not verified: only the owner can run it.
 
