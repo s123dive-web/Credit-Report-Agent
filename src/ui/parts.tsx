@@ -162,6 +162,15 @@ export function MarkTerms({ account }: { account: Account }) {
   return <p className="marks">{t('strip12.marks')} {terms.map((k) => <Term key={k} k={k} />)}</p>;
 }
 
+export async function copyText(text: string): Promise<boolean> {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export function CopyButton({ text, label }: { text: string; label?: string }) {
   const { t } = useApp();
   const [state, setState] = useState<'idle' | 'copied' | 'failed'>('idle');
@@ -171,12 +180,7 @@ export function CopyButton({ text, label }: { text: string; label?: string }) {
     return () => clearTimeout(timer);
   }, [state]);
   const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(text);
-      setState('copied');
-    } catch {
-      setState('failed');
-    }
+    setState(await copyText(text) ? 'copied' : 'failed');
   };
   return (
     <button type="button" className="button plain" onClick={copy}>

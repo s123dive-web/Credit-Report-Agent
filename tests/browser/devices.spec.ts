@@ -1,4 +1,4 @@
-import { answerAll, expect, expected, fits, openSample, results, shot, test, tour, wrong } from './helpers';
+import { answerAll, expect, expected, fits, openSample, results, shot, test, tour, wrong, sendAll } from './helpers';
 
 // CSS sizes. The two foldable sizes are close to an OnePlus Open, not measured on one.
 const SCREENS = {
@@ -93,11 +93,8 @@ test('choosing a month shows who was marked late', async ({ page }) => {
 test('the tracker says what to do next', async ({ page }) => {
   await openSample(page, 1);
   await page.getByRole('button', { name: 'Use the sample borrower’s answers' }).click();
-  for (let i = 0; i < 2; i++) {
-    await page.locator('.nextup button').first().click();
-    await page.getByTestId('sent').click();
-    if (!i) await page.locator('.nextstep').getByRole('button', { name: 'See them' }).click();
-  }
+  await page.locator('.nextup button').first().click();
+  await sendAll(page);
   await expect(page.locator('.nextstep')).toContainText('Nothing to do now');
   await page.getByRole('button', { name: 'Day 31' }).click();
   await expect(page.locator('.nextstep')).toContainText('Has it been fixed?');
@@ -107,7 +104,10 @@ test('the tracker says what to do next', async ({ page }) => {
   await second.click();
   await expect(page.locator('.case')).toHaveCount(1);
   await expect(page.locator('.case h2')).toHaveText(await second.locator('b').innerText());
-  await page.getByRole('button', { name: 'Go to this case' }).click();
-  await expect(page.locator('.case h2')).toHaveText(await first.locator('b').innerText());
   await expect(page.locator('.case')).toBeFocused();
+  // The question at the top is always about the dispute on show.
+  await expect(page.locator('.nextstep')).toContainText(await second.locator('b').innerText());
+  await first.click();
+  await expect(page.locator('.case h2')).toHaveText(await first.locator('b').innerText());
+  await expect(page.locator('.nextstep')).toContainText(await first.locator('b').innerText());
 });

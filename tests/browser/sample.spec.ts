@@ -1,4 +1,4 @@
-import { answerAll, expect, expected, fits, openSample, results, right, shot, test, wrong } from './helpers';
+import { answerAll, expect, expected, fits, openSample, results, right, shot, test, wrong, sendAll } from './helpers';
 
 test('1. sample 1 from Home to the claim', async ({ page }) => {
   await page.goto('/');
@@ -45,7 +45,11 @@ test('1. sample 1 from Home to the claim', async ({ page }) => {
   await expect(page.locator('a.button.primary')).toHaveAttribute('href', /^mailto:help@konkan\.example\?subject=/);
   await page.getByText('Other ways to send').click();
   await expect(page.locator('details a[href^="mailto:CIBILinfo@transunion.com"]')).toBeVisible();
+  // Sending one letter opens the next, with no list in between.
   await page.getByRole('button', { name: 'I’ve sent it' }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('MALWA');
+  await expect(page.getByText('1 of 2 letters sent')).toBeVisible();
+  await page.getByRole('button', { name: 'Tracker', exact: true }).click();
 
   await expect(page.getByTestId('ring')).toHaveAttribute('aria-label', 'Day 0 of 30. 30 days left.');
   await expect(page.getByText('Sent on 26 December 2026. 30 days end on 25 January 2027.')).toBeVisible();
@@ -54,7 +58,7 @@ test('1. sample 1 from Home to the claim', async ({ page }) => {
   await shot(page, '08-tracker');
   await page.getByRole('button', { name: 'Day 31' }).click();
   await expect(page.getByTestId('meter')).toContainText('Rs 100 owed so far');
-  await expect(page.getByRole('heading', { name: 'Has this been fixed?' })).toBeVisible();
+  await expect(page.locator('.nextstep')).toContainText('Time is up for KONKAN FINANCE LTD. Has it been fixed?');
   // One tap: "Not yet" opens the claim.
   await page.getByRole('button', { name: 'Not yet' }).click();
   await expect(page.getByTestId('claim')).toHaveValue(/Days late: 1\nAmount claimed up to today: Rs 100/);
@@ -63,9 +67,13 @@ test('1. sample 1 from Home to the claim', async ({ page }) => {
   await page.getByRole('button', { name: 'Day 40' }).click();
   await expect(page.getByTestId('claim')).toHaveValue(/Rs 1,000/);
 
+  // One tap closes it as fixed today. The date can be put right, and is checked.
   await page.getByRole('button', { name: 'Yes, it is fixed' }).click();
+  await expect(page.getByText('Fixed on 4 February 2027. This case is closed.')).toBeVisible();
+  await page.getByLabel('Date it was fixed').fill('2026-12-01');
+  await expect(page.getByText('Choose a date between the day you sent it and today.')).toBeVisible();
+  await expect(page.getByTestId('meter')).toContainText('Rs 1,000 owed in all');
   await page.getByLabel('Date it was fixed').fill('2027-01-28');
-  await page.getByRole('button', { name: 'Close this case' }).click();
   await expect(page.getByText('Fixed on 28 January 2027. This case is closed.')).toBeVisible();
   await expect(page.getByTestId('meter')).toContainText('Rs 300 owed in all');
 });
@@ -142,7 +150,7 @@ test('8. sample mode and the tracker work with the network off', async ({ page, 
   await answerAll(page);
   expect(await results(page)).toEqual(expected(3));
   await page.getByRole('button', { name: 'See my letter' }).first().click();
-  await page.getByRole('button', { name: 'I’ve sent it' }).click();
+  await sendAll(page);
   await expect(page.getByTestId('ring')).toBeVisible();
 });
 
@@ -174,6 +182,8 @@ test('10. the sample path works by keyboard alone', async ({ page, browserName }
   await page.locator('h1').focus();
   await press(/^See my 2 letters/);
   await press(/^See my letter/);
+  await press(/^I’ve sent it/);
+  await expect(page.getByText('1 of 2 letters sent')).toBeVisible();
   await press(/^I’ve sent it/);
   await expect(page.getByTestId('ring')).toBeVisible();
   await press(/^Day 31/);
@@ -353,17 +363,20 @@ test('a dispute whose time is up comes before letters still to send', async ({ p
   await page.getByRole('button', { name: 'Use the sample borrower’s answers' }).click();
   await page.getByRole('button', { name: 'See my letter' }).first().click();
   await page.getByTestId('sent').click();
-  await expect(page.locator('.nextstep .button')).toHaveText('See them');
+  await page.getByRole('button', { name: 'Tracker', exact: true }).click();
+  await expect(page.locator('.nextstep .button')).toHaveText('Open the next letter');
   await page.getByRole('button', { name: 'Day 31' }).click();
-  await expect(page.locator('.nextstep .button')).toHaveText('Go to this case');
+  await expect(page.locator('.nextstep')).toContainText('Has it been fixed?');
   await page.getByRole('button', { name: /^1 more letter is ready to send/ }).click();
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('You confirmed 2 errors');
+  await expect(page.getByTestId('letter')).toBeVisible();
+  await expect(page.getByTestId('sent')).toBeInViewport();
 });
 
 test('the claim opens the mail app without an address, and the header link stays on one line', async ({ page }) => {
   await openSample(page, 1);
   await page.getByRole('button', { name: 'Use the sample borrower’s answers' }).click();
   await page.getByRole('button', { name: 'See my letter' }).first().click();
+  await page.getByTestId('sent').click();
   await page.getByTestId('sent').click();
   await page.getByRole('button', { name: 'Day 31' }).click();
   await page.getByRole('button', { name: 'Not yet' }).click();
@@ -395,4 +408,55 @@ test('a problem on Home opens a report that has it', async ({ page }) => {
   await page.getByRole('button', { name: /^A duplicate and a stranger/ }).click();
   await expect(page.getByTestId('verdict')).toBeVisible();
   await expect(page.locator('[data-testid^="card-"]', { has: page.locator('.pick') })).not.toHaveCount(0);
+});
+
+test('two letters and a claim take one tap for each decision', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await openSample(page, 1);
+  await page.getByRole('button', { name: 'Use the sample borrower’s answers' }).click();
+  await page.getByRole('button', { name: 'See my letter' }).first().click();
+  // Both actions are on screen at once, without scrolling.
+  await expect(page.getByRole('link', { name: 'Open my mail app' }).first()).toBeInViewport({ ratio: 1 });
+  await expect(page.getByTestId('sent')).toBeInViewport({ ratio: 1 });
+  // Opening the mail app never counts as sending.
+  await page.evaluate(() => document.addEventListener('click', (e) => e.preventDefault()));
+  await page.getByRole('link', { name: 'Open my mail app' }).first().click();
+  expect(await page.evaluate(() => JSON.stringify(localStorage))).not.toContain('KONKAN');
+  await page.getByTestId('sent').click();
+  await page.getByTestId('sent').click();
+  await expect(page.locator('.nextstep')).toContainText('Nothing to do now');
+  await page.getByRole('button', { name: 'Day 31' }).click();
+  // Nothing is claimed until the borrower says it is not fixed.
+  await expect(page.getByTestId('claim')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Not yet' })).toBeInViewport({ ratio: 1 });
+  await page.getByRole('button', { name: 'Not yet' }).click();
+  await expect(page.locator('.claim a.button.primary')).toBeInViewport({ ratio: 1 });
+});
+
+test('closing a case by mistake can be undone, and an edited claim comes back', async ({ page }) => {
+  await openSample(page, 1);
+  await page.getByRole('button', { name: 'Use the sample borrower’s answers' }).click();
+  await page.getByRole('button', { name: 'See my letter' }).first().click();
+  await sendAll(page);
+  await page.getByRole('button', { name: 'Day 31' }).click();
+  await page.getByRole('button', { name: 'Not yet' }).click();
+  await page.getByTestId('claim').fill('My own words');
+  await page.getByRole('button', { name: 'Yes, it is fixed' }).click();
+  await expect(page.getByTestId('claim')).not.toHaveValue('My own words');
+  await page.getByRole('button', { name: 'Reopen this case' }).click();
+  await expect(page.getByTestId('claim')).toHaveValue('My own words');
+});
+
+test('a letter sent on another day keeps that date, and a future date is refused', async ({ page }) => {
+  await openSample(page, 1);
+  await page.getByRole('button', { name: 'Use the sample borrower’s answers' }).click();
+  await page.getByRole('button', { name: 'See my letter' }).first().click();
+  await page.getByText('Sent it on another day?').click();
+  await page.getByLabel('Date sent').fill('2027-06-01');
+  await page.getByTestId('sent').click();
+  await expect(page.getByText('Choose a date that is not in the future.')).toBeVisible();
+  await page.getByLabel('Date sent').fill('2026-12-20');
+  await page.getByTestId('sent').click();
+  await page.getByRole('button', { name: 'Tracker', exact: true }).click();
+  await expect(page.getByText(/Sent on 20 December 2026\./)).toBeVisible();
 });

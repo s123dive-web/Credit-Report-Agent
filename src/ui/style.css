@@ -628,7 +628,10 @@ details[open] > summary .more { transform: rotate(-135deg) translate(-2px, -2px)
 details.send summary { padding-block: var(--s2); }
 details.send summary span { display: grid; }
 details.send summary small { color: var(--soft); font-weight: 400; font-size: 0.9375rem; }
-.after { border: 2px solid var(--teal); }
+.sentcount { color: var(--teal-dark); font-weight: 600; }
+.sendall .still { color: var(--soft); }
+.claim { scroll-margin-top: var(--s3); }
+.claim:focus { outline: none; }
 
 /* Tracker */
 .nextstep h2 { font-size: 1rem; color: #b9c6d6; font-weight: 600; }
@@ -668,6 +671,7 @@ details.send summary small { color: var(--soft); font-weight: 400; font-size: 0.
   .pinned .still { color: var(--soft); }
   .pinned :focus-visible { outline-color: var(--slate); }
   .go:not(:has(.shortcut)) { display: contents; }
+  .screen.letter { padding-bottom: calc(11rem + env(safe-area-inset-bottom)); }
   .screen.report { padding-bottom: calc(7rem + env(safe-area-inset-bottom)); }
 }
 @media (min-width: 60rem), (max-height: 30rem) {

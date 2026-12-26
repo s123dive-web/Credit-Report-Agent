@@ -95,6 +95,15 @@ export async function answerFromKey(page: Page, id: number) {
 export const asKey = (id: number, list: string[]) => list.map((x) =>
   x.replace(/^A(\d+)/, (_, n: string) => sample(id).accounts[Number(n) - 1]!.ref)).sort();
 
+/** Marks every letter as sent, one after the other, until the tracker opens. */
+export async function sendAll(page: Page) {
+  while (await page.getByTestId('sent').count()) {
+    const at = page.url();
+    await page.getByTestId('sent').click();
+    await page.waitForURL((u) => u.href !== at);
+  }
+}
+
 /** Visits every screen of sample 2 and hands each to `check`. */
 export async function tour(page: Page, check: (where: string) => Promise<void>) {
   await page.goto('/#/upload');
@@ -123,9 +132,13 @@ export async function tour(page: Page, check: (where: string) => Promise<void>) 
   await page.locator('[data-testid^="result-"] button').first().click();
   await page.locator('details > summary').first().click();
   await check('letter');
-  await page.getByTestId('sent').click();
+  await sendAll(page);
   await page.locator('.jump button').last().click();
   await check('tracker');
+  await page.locator('.nextstep .pick.dispute').click();
+  await check('claim');
+  await page.locator('.nextstep .pick.keep').click();
+  await check('closed case');
   await page.locator('.agent li button').first().click();
   await check('agent log');
 }
