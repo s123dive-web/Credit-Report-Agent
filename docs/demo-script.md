@@ -10,12 +10,12 @@ Follows sample report 1 on a phone-width screen. Open the app in a fresh private
 | 0:40 | Verdict and cards | "One line sums it up: two fine, one looks wrong, one to confirm. Each flag shows the exact fields it came from." |
 | 0:55 | Tap **Days Past Due**, close it, switch to Hindi and back | "Any term can be tapped for its meaning, in English or Hindi." |
 | 1:10 | **Answer 4 questions**, with the demo answers | "It asks one thing at a time. Nothing is disputed until he says yes. If an entry is true, it will not write a letter." |
-| 1:35 | **See my letter** for Konkan Finance | "It chooses where the dispute should go and drafts it. An AI words the letter for uploaded reports. Plain code supplies every fact and rejects anything he did not confirm." |
+| 1:35 | **See my letter** for Konkan Finance | "It chooses where the dispute should go and drafts it. Plain code supplies every fact, and nothing goes in that he did not confirm." |
 | 1:55 | Scroll to the send options | "He sends it himself. The app never does." Tap **I've sent it**. |
 | 2:05 | The 30-day ring | "Now it watches the clock: 21 days for the lender, 30 in all." |
 | 2:15 | Tap **Day 31** | "Day 31, and no answer. The meter starts: Rs 100 owed." |
 | 2:25 | **Not yet**, then **Draft my claim**, then **Day 40** | "It drafts the claim and keeps the count. Day 40: Rs 1,000." |
-| 2:40 | Tap the agent strip to open the log | "Everything it did, and why, is in this log. Names, PAN and account numbers are hidden before any text reaches the AI. If the AI is down, the rules carry on." |
+| 2:40 | Tap the agent strip to open the log | "Everything it did, and why, is in this log. The report never leaves his browser." |
 | 2:55 | Home | "One wrong line, found, disputed and followed to the end." |
 
-If a real upload is shown, use a sample PDF, never a real person's report. Say the AI is running only if `npm run verify:live` has passed.
+If a real upload is shown, use a sample PDF, never a real person's report. The GitHub Pages site has no AI, so do not say an AI is running. If the AI is turned on later, say so only after `npm run verify:live` has passed, and say names, PAN and account numbers are hidden before any text is sent.

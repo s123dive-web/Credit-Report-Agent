@@ -3,6 +3,7 @@ import { Readable } from 'node:stream';
 import type { ReadableStream } from 'node:stream/web';
 import type { Plugin } from 'vite';
 import { defineConfig } from 'vitest/config';
+import { SECURITY_HEADERS } from './server/headers.ts';
 
 /** `npm run dev` serves the real tasks in api/, as server/ does on the live site. */
 const api: Plugin = {
@@ -24,7 +25,22 @@ const api: Plugin = {
   },
 };
 
+/** A host such as GitHub Pages cannot send our headers. `frame-ancestors` is the one rule a page cannot carry itself. */
+const headersInPage: Plugin = {
+  name: 'headers-in-page',
+  apply: 'build',
+  transformIndexHtml: () => [
+    { tag: 'meta', attrs: {
+      'http-equiv': 'Content-Security-Policy',
+      content: SECURITY_HEADERS['Content-Security-Policy']!.replace(/; frame-ancestors [^;]*/, ''),
+    } },
+    { tag: 'meta', attrs: { name: 'referrer', content: SECURITY_HEADERS['Referrer-Policy']! } },
+  ],
+};
+
 export default defineConfig({
-  plugins: [react(), api],
+  // Relative, so the same files work at the root of a site and under /Credit-Report-Agent/.
+  base: './',
+  plugins: [react(), api, headersInPage],
   test: { include: ['tests/{unit,answer-key}/**/*.test.ts'] },
 });

@@ -21,8 +21,10 @@ A borrower in India uploads a CIBIL report PDF. The app reads it, checks every e
 
 ## Architecture decisions
 
-- React + Vite + TypeScript, mobile first (360 px). One small Node server (`server/`) serves the built site and the API, on Firebase App Hosting (owner's decision, 26 December 2026; it replaced Vercel).
-- Deployment is from GitHub only: App Hosting deploys every push to `main`. Do not deploy from a command line.
+- React + Vite + TypeScript, mobile first (360 px). Two builds from one codebase (owner's decision, 26 December 2026):
+  - Live now: GitHub Pages, free, no login, no AI (`npm run build:pages`, mode `pages`, `src/ai/switch.ts`). Nothing from the report leaves the browser, and the privacy lines say so.
+  - Later: the same app with the AI, served by a small Node server (`server/`) on Firebase App Hosting. Keep it working and tested; turning it on should need settings, not code.
+- Deployment is from GitHub only: `verify.yml` publishes each push to `main` after the tests pass. Do not deploy from a command line.
 - All rule checks run in the browser on real values (`src/core/`). No AI in checks, routes, dates, money, questions or the glossary.
 - AI is called only from the backend, with masked text, one account per call, never the personal, contact or employment sections. It may fill unread fields, raise `ask` items and word letters. It can never mark an entry wrong or remove a flag.
 - `null` means the report shows a dash. A field the reader could not read is listed in `account.unread`; a check that needs it is skipped and reported, never guessed.
@@ -35,7 +37,7 @@ Design choices made where the brief left room:
 - Same-seriousness types: the closing-date problems (`balance_after_closure`, `closing_date_before_opening_date`) sort with "closed loans still open".
 - A trailing account suffix means a dash and one or two digits.
 - `Settled` and `Written-off` match inside longer wording too, such as "Post Write-off Settled" (owner approved).
-- The upload line reads "We don't store your credit report. Its text is sent to an AI service with your personal details hidden." (owner approved; one report takes several calls, so "sent once" was not true).
+- The upload line reads "We don't store your credit report. Its text is sent to an AI service with your personal details hidden." (owner approved; one report takes several calls, so "sent once" was not true). The GitHub Pages build says "Your credit report stays in this browser. This app does not send it anywhere."
 
 ## Folders
 
@@ -50,8 +52,8 @@ src/store/          localStorage and sessionStorage
 src/i18n/           strings and glossary, one file per language
 src/data/           sample mode; AI wording for sample letters once the owner has run the script
 api/                three fixed tasks; api/_lib holds prompts, checks, limits and the provider adapter
-tests/              unit, answer-key, browser; live needs the owner's key
-server/             web server: built site, security headers, the three tasks
+tests/              unit, answer-key, browser, pages (the GitHub Pages build); live needs the owner's key
+server/             web server for the AI version: built site, security headers, the three tasks
 scripts/            secret scan, sample letters
 docs/               screenshots, demo script
 ```
@@ -74,7 +76,7 @@ Every screen with a draft shows: "This tool drafts documents for you to review a
 
 ## Requirements checklist and trace
 
-Status `done` means the named tests passed in `npm run verify`. Browser tests are in `tests/browser/`, by number or title; unit tests in `tests/unit/`.
+Status `done` means the named tests passed in `npm run verify`. The GitHub Pages build is proved by `tests/pages/pages.spec.ts`. Browser tests are in `tests/browser/`, by number or title; unit tests in `tests/unit/`.
 
 | Item | Proof | Status |
 |---|---|---|
