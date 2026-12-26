@@ -10,7 +10,7 @@ Follows sample report 1 on a phone-width screen. Open the app in a fresh private
 | 0:42 | Tap the Konkan Finance entry to open its fields | "Each flag shows the exact fields it came from. If something was misread, he can correct it." |
 | 0:55 | Tap **Days Past Due**, close it, switch to Hindi and back | "Any term can be tapped for its meaning, in English or Hindi." |
 | 1:10 | Tap **Yes, this is wrong** and **Yes, I closed it** | "One tap for each finding, right beside the proof. Nothing is disputed until he says it is wrong. If an entry is true, it will not write a letter." |
-| 1:35 | Tap **Next: read and send 2 letters** | "It chooses where the dispute should go and drafts it. Plain code supplies every fact, and nothing goes in that he did not confirm." |
+| 1:35 | Tap **Read and send 2 letters** at the top | "It chooses where the dispute should go and drafts it. Plain code supplies every fact, and nothing goes in that he did not confirm." |
 | 1:55 | The two buttons at the bottom of the letter | "He sends it himself. The app never does." Tap **I've sent it**: the second letter opens. Tap it again. |
 | 2:05 | The 30-day ring | "Now it watches the clock: 21 days for the lender, 30 in all." |
 | 2:15 | Tap **Day 31** | "Day 31, and no answer. The meter starts: Rs 100 owed." |

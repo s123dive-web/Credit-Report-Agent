@@ -53,7 +53,7 @@ export async function answerAll(page: Page) {
     await expect(findings.nth(i)).toHaveAttribute('data-state', 'disputed');
   }
   // The next step is a letter. The list of results is one link away.
-  await page.locator('.dock .primary').click();
+  await page.locator('.nextbar .primary').click();
   await expect(page).toHaveURL(/#\/(letter|result)/);
   await page.goto('./#/result');
 }
@@ -130,7 +130,7 @@ export async function tour(page: Page, check: (where: string) => Promise<void>) 
   const findings = page.locator('.finding');
   for (let i = 0; i < await findings.count(); i++) await findings.nth(i).locator('.pick').first().click();
   await check('report, answered');
-  await page.locator('.dock .primary').click();
+  await page.locator('.nextbar .primary').click();
   await page.goto('/#/result');
   await check('result');
   await page.locator('[data-testid^="result-"] button').first().click();

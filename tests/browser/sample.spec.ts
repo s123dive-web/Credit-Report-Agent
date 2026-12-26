@@ -114,7 +114,7 @@ test('6. Hindi and back on three screens', async ({ page }) => {
   await check();
   await expect(page.getByRole('heading', { level: 1 })).toContainText('खाते');
   await shot(page, '12-report-hindi');
-  await page.locator('.dock .primary').click();
+  await page.locator('.nextbar .primary').click();
   await check();
   await page.getByTestId('card-details').locator('summary').click();
   await page.getByTestId('card-details').locator('.term').first().click();
@@ -182,7 +182,7 @@ test('10. the sample path works by keyboard alone', async ({ page, browserName }
   await press(/^Yes, this is wrong/);
   await press(/^Yes, I closed it/);
   await page.locator('h1').focus();
-  await press(/^Next: read and send 2 letters/);
+  await press(/^Read and send 2 letters/);
   await press(/^I’ve sent it/);
   await expect(page.getByText('1 of 2 letters sent')).toBeVisible();
   await press(/^I’ve sent it/);
@@ -200,7 +200,7 @@ test('one tap settles a finding on the report, and the other button changes it',
   await expect(right(page, key)).toContainText('No letter');
   await right(page, key).click();
   await expect(page.getByTestId(`ask-${key}`)).toHaveAttribute('data-state', 'correct');
-  await expect(page.getByRole('button', { name: /^(Skip to|Next: read)/ })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /^(Skip to|Read and send)/ })).toHaveCount(0);
   const before = await page.locator('.cards .acct h3').allInnerTexts();
   await wrong(page, key).click();
   await expect(page.getByTestId(`ask-${key}`)).toHaveAttribute('data-state', 'disputed');
@@ -212,7 +212,7 @@ test('one tap settles a finding on the report, and the other button changes it',
   await page.getByTestId(`ask-${key}`).getByRole('button', { name: 'Not sure' }).click();
   await expect(page.getByTestId(`ask-${key}`)).toHaveAttribute('data-state', 'parked');
   await right(page, 'A1:balance_after_closure').click();
-  await page.locator('.dock .primary').click();
+  await page.locator('.nextbar .primary').click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Nothing to dispute');
 });
 
@@ -221,7 +221,7 @@ test('from the report to the letters takes one tap a finding, and one more', asy
   let taps = 0;
   for (const b of await page.locator('.pick.dispute').all()) { await b.click(); taps++; }
   await expect(page.getByText('All answered. 3 letters are ready.')).toBeVisible();
-  await page.getByRole('button', { name: 'Next: read and send 3 letters' }).click();
+  await page.getByRole('button', { name: 'Read and send 3 letters' }).click();
   // Straight to the first letter, not to a list.
   await expect(page.getByTestId('letter')).toBeVisible();
   expect(taps + 1).toBe(4);
@@ -255,7 +255,7 @@ test('an account can be marked as not mine, and taken back', async ({ page }) =>
   await expect(page.getByTestId('ask-A1:balance_after_closure')).toHaveAttribute('data-state', 'open');
   await page.getByTestId('card-A1').getByRole('button', { name: 'Not my account' }).click();
   await right(page, 'A4:closed_still_open').click();
-  await page.locator('.dock .primary').click();
+  await page.locator('.nextbar .primary').click();
   await page.goto('./#/result');
   await expect(page.getByTestId('result-A1:not_your_loan')).toBeVisible();
   expect(await results(page)).toEqual(['A1:not_your_loan']);
@@ -330,18 +330,18 @@ test('on a small phone a finding, its evidence and both answers are on screen to
       const finding = page.getByTestId(`ask-${key}`);
       await finding.evaluate((e) => e.scrollIntoView({ block: 'start' }));
       const box = async (css: string) => (await finding.locator(css).first().boundingBox())!;
-      const [title, proof, yes, no, bar] = [await box('h4'), await box('.strip12, .facts2'), await box('.pick.dispute'), await box('.pick.keep'), (await page.locator('.dock').boundingBox())!];
-      expect(title.y).toBeGreaterThanOrEqual(0);
+      const [title, proof, yes, no, bar] = [await box('h4'), await box('.strip12, .facts2'), await box('.pick.dispute'), await box('.pick.keep'), (await page.locator('.nextbar').boundingBox())!];
+      expect(title.y).toBeGreaterThanOrEqual(bar.y + bar.height);
       expect(proof.y).toBeGreaterThanOrEqual(title.y + title.height);
       expect(yes.y).toBeGreaterThanOrEqual(proof.y + proof.height);
-      expect(Math.max(yes.y + yes.height, no.y + no.height)).toBeLessThanOrEqual(bar.y);
+      expect(Math.max(yes.y + yes.height, no.y + no.height)).toBeLessThanOrEqual(page.viewportSize()!.height);
     }
   }
 });
 
 test('the report leads with what needs a look, and keeps entries that are fine short', async ({ page }) => {
   await openSample(page, 1);
-  // One main action, pinned on a phone.
+  // One main action, at the top.
   await expect(page.locator('.button.primary')).toHaveCount(1);
   await expect(page.locator('.cards .acct')).toHaveCount(2);
   await expect(page.locator('.cards .acct').first()).toContainText('This looks wrong');
