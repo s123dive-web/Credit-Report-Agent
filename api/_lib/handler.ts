@@ -20,6 +20,9 @@ const fail = (status: number, code: string, extra: Record<string, string> = {}) 
 
 function sameOrigin(r: Request): boolean {
   const origin = r.headers.get('origin');
+  // Browsers set this themselves and page scripts cannot change it. It also holds behind a proxy that rewrites Host.
+  const site = r.headers.get('sec-fetch-site');
+  if (site) return !!origin && origin !== 'null' && site === 'same-origin';
   const host = r.headers.get('host') ?? new URL(r.url).host;
   try {
     return !!origin && new URL(origin).host === host;

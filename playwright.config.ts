@@ -6,5 +6,9 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   use: { baseURL: 'http://127.0.0.1:4173', viewport: { width: 360, height: 740 } },
-  webServer: { command: 'npm run preview', url: 'http://127.0.0.1:4173', reuseExistingServer: false },
+  // The real server, with the AI off: a key in your shell must never be spent by these tests.
+  webServer: {
+    command: 'npm start', url: 'http://127.0.0.1:4173', reuseExistingServer: false,
+    env: { PORT: '4173', AI_ENABLED: 'false' },
+  },
 });

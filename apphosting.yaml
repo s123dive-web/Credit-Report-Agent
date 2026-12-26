@@ -1,0 +1,9 @@
+# Firebase App Hosting. It builds with "npm run build" and starts with "npm start".
+# The AI settings and the key are not here: they are set in the Firebase console, see README.
+runConfig:
+  minInstances: 0
+  # One instance on purpose: without Redis, the daily AI limits are counted in its memory.
+  maxInstances: 1
+  concurrency: 80
+  cpu: 1
+  memoryMiB: 512
