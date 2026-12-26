@@ -37,7 +37,7 @@ for (const id of [1, 2, 3, 4]) {
     await upload(page, pdf(id));
     await answerFromKey(page, id);
     expect(asKey(id, await results(page))).toEqual(expected(id));
-    await page.getByRole('button', { name: 'See my letter' }).first().click();
+    await page.getByRole('button', { name: 'Read and send' }).first().click();
     await expect(page.getByTestId('letter').first()).toHaveValue(id === 4 ? /./ : /I have checked this entry and it does not match/);
     await expect(page.getByTestId('letter').first()).not.toHaveValue(/\[[A-Z]+/);
     if (id === 1) await shot(page, '14-uploaded-letter');
@@ -62,7 +62,6 @@ for (const id of [1, 2, 3, 4]) {
 test('3. uploading sample 5 finds nothing and says the report is too old', async ({ page }) => {
   await backend(page);
   await upload(page, pdf(5));
-  await page.getByRole('button', { name: 'Yes, that looks right' }).click();
   await expect(page.getByTestId('verdict')).toContainText('fine');
   await expect(page.locator('[data-state="wrong"], [data-state="ask"]')).toHaveCount(0);
   await expect(page.getByTestId('stale')).toContainText('107 days old');
@@ -74,7 +73,7 @@ test('4. with the backend failing, the rules and the template letters carry on',
   await expect(page.getByText('The smart reading is unavailable right now, so I used my built-in rules.')).toBeVisible();
   await answerFromKey(page, 1);
   expect(asKey(1, await results(page))).toEqual(expected(1));
-  await page.getByTestId('result-A1:balance_after_closure').getByRole('button', { name: 'See my letter' }).click();
+  await page.getByTestId('result-A1:balance_after_closure').getByRole('button', { name: 'Read and send' }).click();
   await expect(page.getByTestId('letter').first()).toHaveValue(/should not carry a balance/);
 });
 
@@ -104,7 +103,7 @@ test('5. each kind of bad file gets its own plain message', async ({ page }) => 
   await choose(page, named('broken.pdf', Buffer.from('%PDF-1.7 broken')));
   await expect(error).toHaveText(/damaged/);
   await page.getByRole('button', { name: 'Try with a sample report' }).click();
-  await expect(page.locator('.picker button')).toHaveCount(5);
+  await expect(page.getByTestId('verdict')).toBeVisible();
 });
 
 test('a report can be dropped on the page', async ({ page }) => {
@@ -123,13 +122,14 @@ test('a report can be dropped on the page', async ({ page }) => {
 test('a locked PDF asks for its password here, and the password goes nowhere', async ({ page }) => {
   const bodies = await backend(page);
   await upload(page, 'tests/fixtures/locked-sample-1.pdf');
+  await expect(page.getByLabel('PDF password')).toBeFocused();
   await page.getByLabel('PDF password').fill('wrong-one');
   await page.getByRole('button', { name: 'Open the PDF' }).click();
   await expect(page.getByRole('alert')).toHaveText(/did not open the file/);
   await shot(page, '16-password');
   await page.getByLabel('PDF password').fill('test1234');
   await page.getByRole('button', { name: 'Open the PDF' }).click();
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('I found 3 loans and 1 card. Does that look right?');
+  await expect(page.getByText('I read 3 loans and 1 card from your PDF.')).toBeVisible();
   expect(bodies.join()).not.toMatch(/wrong-one|test1234/);
   expect(await page.evaluate(() => JSON.stringify([{ ...localStorage }, { ...sessionStorage }]))).not.toMatch(/wrong-one|test1234/);
 });
@@ -144,5 +144,39 @@ test('a slow AI service shows progress, and can be skipped or cancelled', async 
   await expect(page.getByText('Stopped. Nothing was kept.')).toBeVisible();
   await choose(page, pdf(1));
   await page.getByRole('button', { name: 'Carry on without the AI service' }).click();
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('I found 3 loans and 1 card. Does that look right?');
+  await expect(page.getByText('I read 3 loans and 1 card from your PDF.')).toBeVisible();
+});
+
+test('from Home, choosing the file is the only step before the report', async ({ page }) => {
+  await backend(page);
+  await page.clock.setFixedTime(new Date('2026-12-26T09:00:00+05:30'));
+  await page.goto('/');
+  // What happens to the report is said beside the button that opens the file picker.
+  await expect(page.locator('.pitch').getByText("We don't store your credit report.")).toBeVisible();
+  const picker = page.waitForEvent('filechooser');
+  await page.getByLabel('Upload my report').click();
+  await (await picker).setFiles(pdf(1));
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('2 of 4 accounts need a look');
+  // What was read is said on the report, and can be put right from there.
+  await expect(page.getByText('I read 3 loans and 1 card from your PDF.')).toBeVisible();
+  await page.getByRole('button', { name: 'Missing or wrong? Correct it' }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(/^I found 3 loans and 1 card/);
+  await page.getByRole('button', { name: 'Yes, that looks right' }).click();
+  await expect(page.getByTestId('verdict')).toBeVisible();
+});
+
+test('a wrong file chosen on Home gets its message, with the next try one tap away', async ({ page }) => {
+  await page.goto('/');
+  await page.getByLabel('Upload my report').setInputFiles('tests/fixtures/electricity-bill.pdf');
+  await expect(page.getByTestId('upload-error')).toHaveText(/does not look like a credit report/);
+  await expect(page.getByText('Choose another file')).toBeInViewport();
+});
+
+test('a report with a field I could not read stops at the read check', async ({ page }) => {
+  await backend(page, true);
+  await upload(page, 'tests/fixtures/unread-field.pdf');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(/^I found 3 loans and 1 card/);
+  await expect(page.getByText('I could not read: Date Closed')).toBeVisible();
+  await page.getByRole('button', { name: 'Yes, that looks right' }).click();
+  await expect(page.getByTestId('verdict')).toBeVisible();
 });

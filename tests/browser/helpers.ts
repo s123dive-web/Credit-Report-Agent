@@ -52,8 +52,10 @@ export async function answerAll(page: Page) {
     await findings.nth(i).locator('.pick.dispute').click();
     await expect(findings.nth(i)).toHaveAttribute('data-state', 'disputed');
   }
+  // The next step is a letter. The list of results is one link away.
   await page.locator('.dock .primary').click();
-  await expect(page).toHaveURL(/#\/result$/);
+  await expect(page).toHaveURL(/#\/(letter|result)/);
+  await page.goto('./#/result');
 }
 export const keyFor = (id: number) => answerKey.reports.find((r) => r.report === id)!;
 /** The confirmed errors on the result screen, as "account:type". */
@@ -65,7 +67,8 @@ export const expected = (id: number) =>
 /** Answers an uploaded report as its borrower would, from the answer key: there are no hints here. */
 export async function answerFromKey(page: Page, id: number) {
   const key = keyFor(id);
-  await page.getByRole('button', { name: 'Yes, that looks right' }).click();
+  // The sample PDFs are read in full, so the report opens without a stop.
+  await expect(page.getByTestId('verdict')).toBeVisible();
   const details = key.borrower_entered_details;
   if (details) {
     const card = page.getByTestId('card-details');
@@ -128,6 +131,7 @@ export async function tour(page: Page, check: (where: string) => Promise<void>) 
   for (let i = 0; i < await findings.count(); i++) await findings.nth(i).locator('.pick').first().click();
   await check('report, answered');
   await page.locator('.dock .primary').click();
+  await page.goto('/#/result');
   await check('result');
   await page.locator('[data-testid^="result-"] button').first().click();
   await page.locator('details > summary').first().click();

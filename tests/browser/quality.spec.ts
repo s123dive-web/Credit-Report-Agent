@@ -51,7 +51,7 @@ test('M16. a term that is a value can be tapped, in both languages', async ({ pa
 test('M12. a crash shows a plain screen with a way out, and keeps the tracker', async ({ page, context }) => {
   await openSample(page, 1);
   await answerAll(page);
-  await page.getByRole('button', { name: 'See my letter' }).first().click();
+  await page.getByRole('button', { name: 'Read and send' }).first().click();
   await page.getByTestId('sent').click();
   // A second page without the watch that fails a test on any error: this one is meant to break.
   const broken = await context.newPage();
@@ -84,8 +84,7 @@ test('the page says it is loading before the app arrives', async ({ page }) => {
 test('an upload with no connection says what to do', async ({ page, context }) => {
   await page.goto('/');
   await context.setOffline(true);
-  await page.getByRole('button', { name: 'Upload my report' }).click();
-  await page.locator('input[type=file]').setInputFiles(file(1, 'pdf'));
+  await page.getByLabel('Upload my report').setInputFiles(file(1, 'pdf'));
   await expect(page.getByTestId('upload-error')).toHaveText(/Check your connection/);
   await context.setOffline(false);
   await page.reload();

@@ -9,7 +9,10 @@ import { isEmail, mailLink } from '../core/mail';
 import { bySeriousness } from '../core/routes';
 import { DEMO_DAY } from '../data/samples';
 import { longDate, money } from '../i18n';
+import { AI_ON } from '../ai/switch';
 import { useApp } from './app';
+import { usePick } from './Home';
+import { PickPdf } from './pdfFile';
 import { ConfirmButton, CopyButton, copyText, Disclaimer, downloadFile, Icon, reportIsStale, Tile, Title, type IconName } from './parts';
 
 const iso = (day: number) => formatDate(day).split('/').reverse().join('-');
@@ -19,6 +22,7 @@ const STATUS_ICON: Record<Status, IconName> = { wait: 'clock', late: 'rupee', fi
 const statusOf = (c: Case, clock: ClockState): Status => (c.fixedOn !== null ? 'fixed' : clock.daysLate ? 'late' : 'wait');
 export function Tracker() {
   const { t, lang, go, saved, session, analysis, update, deleteAll, today } = useApp();
+  const pick = usePick();
   const [deleted, setDeleted] = useState(false);
   const [picked, setPicked] = useState<string | null>(null);
   const [claiming, setClaiming] = useState<string[]>([]);
@@ -76,10 +80,10 @@ export function Tracker() {
       {!cases.length && (
         <section className="calm empty">
           <span className="mark"><Icon name="clock" /></span>
-          <div><h2>{t('tracker.empty')}</h2><p>{t('tracker.emptyText')}</p></div>
+          <div><h2>{t('tracker.empty')}</h2><p>{t('tracker.emptyText')}</p><p>{t(AI_ON ? 'home.privacy' : 'home.privacyLocal')}</p></div>
           <div className="row">
-            <button type="button" className="button primary" onClick={() => go({ name: 'samples' })}>{t('home.sample')}</button>
-            <button type="button" className="button plain" onClick={() => go({ name: 'upload' })}>{t('home.upload')}</button>
+            <button type="button" className="button primary" onClick={() => pick(1)}>{t('home.sample')}</button>
+            <PickPdf look="plain" label={t('home.upload')} />
           </div>
         </section>
       )}

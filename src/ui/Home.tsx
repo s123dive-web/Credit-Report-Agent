@@ -8,18 +8,15 @@ import { analyse, lateMonths } from '../core/flow';
 import type { StringKey } from '../i18n/en';
 import { newSession, useApp } from './app';
 import { Icon, PaymentStrip, reasonFor, Title, type IconName } from './parts';
+import { PickPdf } from './pdfFile';
 import { runChecks } from '../core/engine';
 
 const PROBLEMS: [number, IconName][] = [[1, 'lock'], [2, 'clock'], [3, 'copy'], [4, 'person']];
 
 export function Home() {
-  const { t, go, session, saved, update } = useApp();
+  const { t, go, session, saved } = useApp();
   const pick = usePick();
   const lost = saved.unfinishedUpload && !session;
-  const upload = () => {
-    if (lost) update((s) => ({ ...s, unfinishedUpload: false }));
-    go({ name: 'upload' });
-  };
   return (
     <>
       <div className="band hero"><div className="in">
@@ -28,9 +25,10 @@ export function Home() {
           <p className="lead">{t('home.lead')}</p>
           {lost && <p className="notice" role="status">{t('home.lost')}</p>}
           <div className="stack">
-            <button type="button" className="button primary" onClick={() => go({ name: 'samples' })}>{t('home.sample')}</button>
-            <button type="button" className="button plain" onClick={upload}>{t('home.upload')}</button>
+            <button type="button" className="button primary" onClick={() => pick(1)}>{t('home.sample')}</button>
+            <PickPdf look="plain" label={t('home.upload')} />
           </div>
+          <p className="private"><Icon name="shield" /><span>{t(AI_ON ? 'home.privacy' : 'home.privacyLocal')}</span></p>
           {(session || saved.cases.length > 0) && (
             <div className="again">
               {session && <button type="button" className="link" onClick={() =>
@@ -41,7 +39,6 @@ export function Home() {
         </div>
         <Example open={() => pick(2)} />
         <ul className="promise">
-          <li><Icon name="shield" /><span>{t(AI_ON ? 'home.privacy' : 'home.privacyLocal')}</span></li>
           <li><Icon name="check" /><span>{t('home.free')}</span></li>
           <li><Icon name="letter" /><span>{t('home.scope')}</span></li>
         </ul>
@@ -77,6 +74,7 @@ export function Home() {
             </button></li>
           ))}
         </ul>
+        <button type="button" className="link" onClick={() => go({ name: 'samples' })}>{t('home.allSamples', { n: SAMPLE_IDS.length })}</button>
       </div></section>
       <section className="band closing-band"><div className="in">
         <div className="control">
@@ -85,7 +83,7 @@ export function Home() {
         </div>
         <div className="start">
           <p><b>{t('home.ready')}</b></p>
-          <button type="button" className="button primary" onClick={upload}>{t('home.start')}<Icon name="next" /></button>
+          <PickPdf look="primary" label={t('home.start')} />
         </div>
       </div></section>
     </>
@@ -146,7 +144,7 @@ function Example({ open }: { open: () => void }) {
 }
 
 /** Opens a sample from the start, without the cases of its last run. */
-function usePick() {
+export function usePick() {
   const { go, startSession, update } = useApp();
   return (id: number) => {
     update((s) => ({

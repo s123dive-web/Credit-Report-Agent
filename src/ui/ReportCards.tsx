@@ -6,15 +6,17 @@ import { disputeAnswer, lateMonths, type CardState, type FlagView } from '../cor
 import { reportStats, sampleAnswers, type Stats, type Sum } from '../core/stats';
 import type { Account } from '../core/types';
 import { longDate, money, monthInitial, monthLabel } from '../i18n';
+import { AI_ON } from '../ai/switch';
 import { Ask, askId, DETAILS_KEY, DetailsForm, Enquiries } from './Answers';
 import { useApp } from './app';
 import { BackLink } from './Home';
-import { Donut, fieldNames, Icon, MarkTerms, openState, PaymentStrip, reasonFor, STATE_ICON, Term, termFor, Tile, Title, Value } from './parts';
+import { PickPdf } from './pdfFile';
+import { countEntries, Donut, fieldNames, Icon, MarkTerms, openState, PaymentStrip, reasonFor, STATE_ICON, Term, termFor, Tile, Title, Value } from './parts';
 
 const ORDER: CardState[] = ['wrong', 'ask', 'unread', 'fine'];
 
 export function ReportCards({ at }: { at?: string }) {
-  const { t, lang, go, session, analysis, today, setSession, answer } = useApp();
+  const { t, lang, go, session, saved, analysis, today, setSession, answer } = useApp();
   const [filter, setFilter] = useState<CardState | null>(null);
   const { report, sample } = session!;
   const { counts, cards, flags, unknown } = analysis!;
@@ -24,7 +26,8 @@ export function ReportCards({ at }: { at?: string }) {
   const stale = day !== null && isStale(day, now);
   const ranked = [...flags].sort((a, b) => Number(b.flag.detection === 'auto') - Number(a.flag.detection === 'auto'));
   const open = ranked.filter((f) => f.state === 'open');
-  const letters = flags.filter((f) => f.state === 'disputed').length;
+  const unsent = (f: FlagView) => !saved.cases.some((c) => c.id === `${session!.run}:${f.key}`);
+  const letters = flags.filter((f) => f.state === 'disputed' && unsent(f)).length;
   // What the report itself contradicts. The rest depends on what the borrower remembers, so each is asked on its own.
   const sure = open.filter((f) => f.flag.detection === 'auto');
   const active = filter && counts[filter] ? filter : null;
@@ -54,6 +57,12 @@ export function ReportCards({ at }: { at?: string }) {
     }));
     setTarget({ key });
   };
+  // The next step is the letter itself. The list of results comes first only when it says something no letter does.
+  const onward = (justSaid: FlagView[] = []) => {
+    const next = flags.find((f) => (f.state === 'disputed' || justSaid.includes(f)) && unsent(f));
+    const told = unknown.some(({ id }) => session!.answers[id] === 'no');
+    go(next && !told ? { name: 'letter', id: next.key } : { name: 'result' });
+  };
   const check = counts.wrong + counts.ask + counts.unread;
   const card = (a: Account) => (
     <li key={a.ref}><Card account={a} state={cards[a.ref]!} stale={stale} flags={flags.filter((f) => f.flag.account === a.ref)}
@@ -62,13 +71,14 @@ export function ReportCards({ at }: { at?: string }) {
   return (
     <>
       <div className="where">
-        <BackLink onBack={() => go({ name: sample === null ? 'check' : 'samples' })} />
+        <BackLink onBack={() => go({ name: sample === null ? 'home' : 'samples' })} />
         {day !== null && <p className="quiet">{t('report.dated', { date: longDate(lang, day) })}</p>}
       </div>
       <section className={`focus overview${stale ? ' stale' : ''}`} data-testid={stale ? 'stale' : undefined}>
         {!stale && <Donut parts={ORDER.map((kind) => ({ kind, n: counts[kind] }))} dim={active} middle={check} note={t('dash.toCheck')} />}
         <div className="says">
           <Title>{stale ? t('report.staleTitle') : check ? t('dash.head', { n: check, total: counts.total }) : t('dash.headFine', { n: counts.total })}</Title>
+          {stale && AI_ON && <p>{t('home.privacy')}</p>}
           {stale && <p>{t('report.stale', { n: reportAge(day, now) })} {t(flags.length ? 'report.staleFound' : 'report.staleClean')}</p>}
           <div className="verdict" role="status" data-testid="verdict">
             {ORDER.filter((s) => counts[s] || s === 'fine').map((s) => (
@@ -81,22 +91,27 @@ export function ReportCards({ at }: { at?: string }) {
         </div>
         <div className="go">
           {/* Pinned to the bottom of a phone, beside the headline on a wide screen. */}
-          <div className="dock pinned">
+          <div className={`dock pinned${!stale && (letters > 0 || open.length < flags.length) ? ' now' : ''}`}>
             {stale ? (
               <div className="row">
-                <button type="button" className="button primary" onClick={() => go({ name: 'upload' })}>{t('report.uploadFresh')}</button>
+                <PickPdf look="primary" label={t('report.uploadFresh')} />
                 <button type="button" className="button plain" onClick={() => go({ name: 'samples' })}>{t('report.tryAnother')}</button>
               </div>
-            ) : open.length && !letters ? (
-              <button type="button" className="button primary" onClick={() => {
-                setFilter(null);
-                setTarget({ key: open[0]!.key });
-              }}>{t('report.start', { n: open.length })}<Icon name="down" /></button>
             ) : (
               <>
-                <button type="button" className="button primary" onClick={() => go({ name: 'result' })}>
-                  {letters ? t('report.letters', { n: letters }) : t('report.toResult')}<Icon name="next" /></button>
-                {open.length > 0 && <p className="still" role="status">{t('report.left', { n: open.length })}</p>}
+                {letters > 0 && <p className="still" role="status">{t(open.length ? 'report.readySoFar' : 'report.ready', { n: letters })}</p>}
+                <div className="row">
+                  {open.length > 0 && (
+                    <button type="button" className="button primary" onClick={() => {
+                      setFilter(null);
+                      setTarget({ key: open[0]!.key });
+                    }}>{t(letters ? 'report.nextFinding' : 'report.start', { n: open.length })}<Icon name="down" /></button>
+                  )}
+                  {(letters > 0 || !open.length) && (
+                    <button type="button" className={`button ${open.length ? 'plain' : 'primary'}`} onClick={() => onward()}>
+                      {t(!letters ? 'report.toResult' : open.length ? 'report.skipTo' : 'report.send', { n: letters })}<Icon name="next" /></button>
+                  )}
+                </div>
               </>
             )}
           </div>
@@ -111,6 +126,13 @@ export function ReportCards({ at }: { at?: string }) {
           )}
         </div>
       </section>
+      {/* What was read, in place of a stop to confirm it. */}
+      {sample === null && (
+        <div className="notice readline">
+          <p role="status">{t('report.read', countEntries(t, report.accounts))}{session!.aiDown && ` ${t(session!.aiOff ? 'upload.aiDown' : 'upload.aiSome')}`}</p>
+          <button type="button" className="link" onClick={() => go({ name: 'check' })}>{t('report.readFix')}</button>
+        </div>
+      )}
       {day === null && <p className="notice warn">{t('report.noDate')}</p>}
       <div className="board">
         <section className="entries">
@@ -121,7 +143,7 @@ export function ReportCards({ at }: { at?: string }) {
           {!stale && !active && sure.length > 1 && (
             <button type="button" className="button plain all" onClick={() => {
               setSession((x) => ({ ...x, answers: { ...x.answers, ...Object.fromEntries(sure.map((f) => [f.key, disputeAnswer(f.flag.error_type)])) } }));
-              if (sure.length === open.length) go({ name: 'result' });
+              if (sure.length === open.length) onward(sure);
             }}><Icon name="check" />{t('report.allWrong', { n: sure.length })}</button>
           )}
           {(look.length > 0 || own) && (
@@ -137,7 +159,7 @@ export function ReportCards({ at }: { at?: string }) {
             </ul>
           )}
           {!stale && !active && <Enquiries list={unknown} />}
-          <button type="button" className="link" onClick={() => go({ name: 'check' })}>{t('dash.fix')}</button>
+          {sample !== null && <button type="button" className="link" onClick={() => go({ name: 'check' })}>{t('dash.fix')}</button>}
         </section>
         <div className="numbers">
           <Figures stats={stats} />

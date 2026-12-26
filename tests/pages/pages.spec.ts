@@ -16,11 +16,11 @@ for (const id of [1, 2, 3, 4]) {
   test(`uploading sample ${id} finds the same errors and sends nothing at all`, async ({ page }) => {
     await page.goto('./#/upload');
     await page.locator('input[type=file]').setInputFiles(file(id, 'pdf'));
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText(/^I found/);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(/needs? a look$/);
     await expect(page.getByText(/smart reading|AI service/)).toHaveCount(0);
     await answerFromKey(page, id);
     expect(asKey(id, await results(page))).toEqual(expected(id));
-    await page.getByRole('button', { name: 'See my letter' }).first().click();
+    await page.getByRole('button', { name: 'Read and send' }).first().click();
     await expect(page.getByTestId('letter').first()).toHaveValue(/\w{4}/);
     await expect(page.getByText(/smart reading|AI service/)).toHaveCount(0);
   });

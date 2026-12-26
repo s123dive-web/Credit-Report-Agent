@@ -126,7 +126,8 @@ function Draft({ view }: { view: FlagView }) {
   );
   return (
     <>
-      <div className="where"><BackLink onBack={() => go({ name: 'result' })} /></div>
+      <div className="where"><BackLink onBack={() => go({ name: 'report' })} />
+        {analysis!.flags.length > 1 && <button type="button" className="link" onClick={() => go({ name: 'result' })}>{t('letter.all')}</button>}</div>
       <div className="heading">
         <Title>{t('letter.for', { who: whoFor(t, account) })}</Title>
         <p className="quiet">{t(`err.${flag.error_type}`)}</p>

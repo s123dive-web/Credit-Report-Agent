@@ -6,9 +6,12 @@ test('1. sample 1 from Home to the claim', async ({ page }) => {
   await expect(page.getByText('CIBIL reports only for now.')).toBeVisible();
   await expect(page.getByText("We don't store your credit report.")).toBeVisible();
   await shot(page, '01-home');
-  await page.getByRole('button', { name: 'Try with a sample report' }).click();
+  // One tap opens the first sample. The other four are one link away.
+  await page.getByRole('button', { name: 'See all 5 sample reports' }).click();
+  await expect(page.locator('.picker button')).toHaveCount(5);
   await shot(page, '02-samples');
-  await page.getByRole('button', { name: /Closed loans still shown/ }).click();
+  await page.goBack();
+  await page.getByRole('button', { name: 'Try with a sample report' }).click();
   await expect(page.getByText('Step 2 of 5')).toBeVisible();
 
   const verdict = page.getByTestId('verdict');
@@ -37,7 +40,7 @@ test('1. sample 1 from Home to the claim', async ({ page }) => {
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('You confirmed 2 errors');
   await shot(page, '06-result');
 
-  await page.getByTestId('result-A1:balance_after_closure').getByRole('button', { name: 'See my letter' }).click();
+  await page.getByTestId('result-A1:balance_after_closure').getByRole('button', { name: 'Read and send' }).click();
   await expect(page.getByTestId('letter')).toHaveValue(/KONKAN FINANCE LTD[\s\S]*Rs 38,400/);
   await expect(page.getByText('It is not legal or financial advice.')).toBeVisible();
   await shot(page, '07-letter');
@@ -106,7 +109,7 @@ test('6. Hindi and back on three screens', async ({ page }) => {
   await expect(page.locator('html')).toHaveAttribute('lang', 'hi');
   await check();
   await shot(page, '11-home-hindi');
-  await page.locator('.stack .primary').click();
+  await page.locator('.problems + .link').click();
   await page.locator('.picker button').nth(1).click();
   await check();
   await expect(page.getByRole('heading', { level: 1 })).toContainText('खाते');
@@ -135,9 +138,9 @@ test('7. a refresh keeps the answers, and Back works', async ({ page }) => {
   await expect(wrong(page, 'B1:late_mark_after_closure')).toHaveAttribute('aria-pressed', 'true');
   await expect(right(page, 'B2:wrong_overdue_mark')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByTestId('ask-B3:wrong_status')).toHaveAttribute('data-state', 'open');
-  await expect(page.getByText('1 still to confirm.')).toBeVisible();
-  await page.getByRole('button', { name: 'See my letter' }).click();
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('You confirmed 1 error');
+  await expect(page.getByRole('button', { name: 'Confirm 1 more' })).toBeVisible();
+  await page.getByRole('button', { name: 'Skip to my letter' }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('Your letter about');
   await page.goBack();
   await expect(wrong(page, 'B1:late_mark_after_closure')).toHaveAttribute('aria-pressed', 'true');
 });
@@ -145,11 +148,11 @@ test('7. a refresh keeps the answers, and Back works', async ({ page }) => {
 test('8. sample mode and the tracker work with the network off', async ({ page, context }) => {
   await page.goto('/');
   await context.setOffline(true);
-  await page.getByRole('button', { name: 'Try with a sample report' }).click();
+  await page.getByRole('button', { name: 'See all 5 sample reports' }).click();
   await page.locator('.picker button').nth(2).click();
   await answerAll(page);
   expect(await results(page)).toEqual(expected(3));
-  await page.getByRole('button', { name: 'See my letter' }).first().click();
+  await page.getByRole('button', { name: 'Read and send' }).first().click();
   await sendAll(page);
   await expect(page.getByTestId('ring')).toBeVisible();
 });
@@ -175,13 +178,11 @@ test('10. the sample path works by keyboard alone', async ({ page, browserName }
     throw new Error(`could not reach ${name} with the keyboard`);
   };
   await press(/^Try with a sample/);
-  await press(/Closed loans still/);
   await press(/^Confirm 2/);
   await press(/^Yes, this is wrong/);
   await press(/^Yes, I closed it/);
   await page.locator('h1').focus();
-  await press(/^See my 2 letters/);
-  await press(/^See my letter/);
+  await press(/^Next: read and send 2 letters/);
   await press(/^I’ve sent it/);
   await expect(page.getByText('1 of 2 letters sent')).toBeVisible();
   await press(/^I’ve sent it/);
@@ -199,10 +200,11 @@ test('one tap settles a finding on the report, and the other button changes it',
   await expect(right(page, key)).toContainText('No letter');
   await right(page, key).click();
   await expect(page.getByTestId(`ask-${key}`)).toHaveAttribute('data-state', 'correct');
-  await expect(page.getByRole('button', { name: /^See my/ })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /^(Skip to|Next: read)/ })).toHaveCount(0);
   const before = await page.locator('.cards .acct h3').allInnerTexts();
   await wrong(page, key).click();
   await expect(page.getByTestId(`ask-${key}`)).toHaveAttribute('data-state', 'disputed');
+  await expect(wrong(page, key)).toContainText('Letter ready');
   await expect(right(page, key)).toHaveAttribute('aria-pressed', 'false');
   // Nothing moved, and it is the same page.
   expect(await page.locator('.cards .acct h3').allInnerTexts()).toEqual(before);
@@ -218,8 +220,12 @@ test('from the report to the letters takes one tap a finding, and one more', asy
   await openSample(page, 2);
   let taps = 0;
   for (const b of await page.locator('.pick.dispute').all()) { await b.click(); taps++; }
-  await page.getByRole('button', { name: 'See my 3 letters' }).click();
+  await expect(page.getByText('All answered. 3 letters are ready.')).toBeVisible();
+  await page.getByRole('button', { name: 'Next: read and send 3 letters' }).click();
+  // Straight to the first letter, not to a list.
+  await expect(page.getByTestId('letter')).toBeVisible();
   expect(taps + 1).toBe(4);
+  await page.getByRole('button', { name: 'See all results' }).click();
   expect(await results(page)).toEqual(expected(2));
 });
 
@@ -250,6 +256,8 @@ test('an account can be marked as not mine, and taken back', async ({ page }) =>
   await page.getByTestId('card-A1').getByRole('button', { name: 'Not my account' }).click();
   await right(page, 'A4:closed_still_open').click();
   await page.locator('.dock .primary').click();
+  await page.goto('./#/result');
+  await expect(page.getByTestId('result-A1:not_your_loan')).toBeVisible();
   expect(await results(page)).toEqual(['A1:not_your_loan']);
 });
 
@@ -350,7 +358,7 @@ test('the report leads with what needs a look, and keeps entries that are fine s
 test('the mail app opens without an address, and a mistyped one is caught', async ({ page }) => {
   await openSample(page, 1);
   await page.getByRole('button', { name: 'Use the sample borrower’s answers' }).click();
-  await page.getByRole('button', { name: 'See my letter' }).first().click();
+  await page.getByRole('button', { name: 'Read and send' }).first().click();
   const mail = page.locator('a.button.primary');
   await expect(mail).toHaveAttribute('href', /^mailto:\?/);
   await page.getByLabel('Lender’s complaints email').fill('help@konkan');
@@ -361,7 +369,7 @@ test('the mail app opens without an address, and a mistyped one is caught', asyn
 test('a dispute whose time is up comes before letters still to send', async ({ page }) => {
   await openSample(page, 1);
   await page.getByRole('button', { name: 'Use the sample borrower’s answers' }).click();
-  await page.getByRole('button', { name: 'See my letter' }).first().click();
+  await page.getByRole('button', { name: 'Read and send' }).first().click();
   await page.getByTestId('sent').click();
   await page.getByRole('button', { name: 'Tracker', exact: true }).click();
   await expect(page.locator('.nextstep .button')).toHaveText('Open the next letter');
@@ -375,7 +383,7 @@ test('a dispute whose time is up comes before letters still to send', async ({ p
 test('the claim opens the mail app without an address, and the header link stays on one line', async ({ page }) => {
   await openSample(page, 1);
   await page.getByRole('button', { name: 'Use the sample borrower’s answers' }).click();
-  await page.getByRole('button', { name: 'See my letter' }).first().click();
+  await page.getByRole('button', { name: 'Read and send' }).first().click();
   await page.getByTestId('sent').click();
   await page.getByTestId('sent').click();
   await page.getByRole('button', { name: 'Day 31' }).click();
@@ -414,7 +422,7 @@ test('two letters and a claim take one tap for each decision', async ({ page }) 
   await page.setViewportSize({ width: 360, height: 740 });
   await openSample(page, 1);
   await page.getByRole('button', { name: 'Use the sample borrower’s answers' }).click();
-  await page.getByRole('button', { name: 'See my letter' }).first().click();
+  await page.getByRole('button', { name: 'Read and send' }).first().click();
   // Both actions are on screen at once, without scrolling.
   await expect(page.getByRole('link', { name: 'Open my mail app' }).first()).toBeInViewport({ ratio: 1 });
   await expect(page.getByTestId('sent')).toBeInViewport({ ratio: 1 });
@@ -436,7 +444,7 @@ test('two letters and a claim take one tap for each decision', async ({ page }) 
 test('closing a case by mistake can be undone, and an edited claim comes back', async ({ page }) => {
   await openSample(page, 1);
   await page.getByRole('button', { name: 'Use the sample borrower’s answers' }).click();
-  await page.getByRole('button', { name: 'See my letter' }).first().click();
+  await page.getByRole('button', { name: 'Read and send' }).first().click();
   await sendAll(page);
   await page.getByRole('button', { name: 'Day 31' }).click();
   await page.getByRole('button', { name: 'Not yet' }).click();
@@ -450,7 +458,7 @@ test('closing a case by mistake can be undone, and an edited claim comes back', 
 test('a letter sent on another day keeps that date, and a future date is refused', async ({ page }) => {
   await openSample(page, 1);
   await page.getByRole('button', { name: 'Use the sample borrower’s answers' }).click();
-  await page.getByRole('button', { name: 'See my letter' }).first().click();
+  await page.getByRole('button', { name: 'Read and send' }).first().click();
   await page.getByText('Sent it on another day?').click();
   await page.getByLabel('Date sent').fill('2027-06-01');
   await page.getByTestId('sent').click();

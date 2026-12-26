@@ -15,7 +15,7 @@ export function ReadCheck() {
   const { accounts } = session!.report;
   return (
     <>
-      <div className="where"><BackLink onBack={() => go({ name: session!.sample === null ? 'upload' : 'samples' })} /></div>
+      <div className="where"><BackLink onBack={() => go({ name: session!.readConfirmed ? 'report' : 'upload' })} /></div>
       <div className="heading">
       <Title>{accounts.length ? t('check.title', countEntries(t, accounts)) : t('check.none')}</Title>
       <p className="quiet">{t('check.lead')}</p>

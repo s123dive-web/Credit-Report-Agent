@@ -16,19 +16,21 @@ for (const id of [1, 2, 3, 4, 5]) {
     await page.clock.setFixedTime(new Date('2026-12-26T09:00:00+05:30'));
     await page.goto('/#/upload');
     await page.locator('input[type=file]').setInputFiles(file(id, 'pdf'));
-    await expect(page.getByRole('button', { name: 'Yes, that looks right' })).toBeVisible({ timeout: 150_000 });
+    // Opens the report, or the read check first when the AI filled a field.
+    const check = page.getByRole('button', { name: 'Yes, that looks right' });
+    await expect(check.or(page.getByTestId('verdict'))).toBeVisible({ timeout: 150_000 });
     await expect(page.getByText(/smart reading/i), 'every AI call for this report worked').toHaveCount(0);
+    if (await check.isVisible()) await check.click();
     if (id === 5) {
-      await page.getByRole('button', { name: 'Yes, that looks right' }).click();
       await expect(page.getByTestId('stale')).toBeVisible();
       await expect(page.locator('[data-state="wrong"]')).toHaveCount(0);
     } else {
       await answerFromKey(page, id);
       expect(asKey(id, await results(page))).toEqual(expected(id));
       for (const key of expected(id).filter((k) => !k.startsWith('details:'))) {
-        const row = page.locator('[data-testid^="result-"]').filter({ has: page.getByRole('button', { name: 'See my letter' }) });
+        const row = page.locator('[data-testid^="result-"]').filter({ has: page.getByRole('button', { name: 'Read and send' }) });
         const shown = (await results(page)).find((x) => asKey(id, [x])[0] === key)!;
-        await row.and(page.getByTestId(`result-${shown}`)).getByRole('button', { name: 'See my letter' }).click();
+        await row.and(page.getByTestId(`result-${shown}`)).getByRole('button', { name: 'Read and send' }).click();
         const letter = page.getByTestId('letter').first();
         await expect(letter).toBeVisible({ timeout: 70_000 });
         await expect(letter).not.toHaveValue(/\[[A-Z]+/);
