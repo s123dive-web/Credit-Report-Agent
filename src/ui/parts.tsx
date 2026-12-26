@@ -1,5 +1,5 @@
 // Small shared pieces.
-import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { lateMonths, type CardState, type FlagView } from '../core/flow';
 import { isLate, lastTwelve } from '../core/stats';
 import type { Account, AccountField, Evidence, Flag } from '../core/types';
@@ -22,6 +22,8 @@ const PATHS = {
   copy: 'M9 9h10.5v10.5H9zM5 15V4.5h10.5',
   person: 'M12 12a4 4 0 1 0-.01 0M4.5 20c1-3.6 4-5.2 7.5-5.2s6.5 1.6 7.5 5.2',
   rupee: 'M7 5h10M7 9h10M7 5c7.5 0 7.5 8.5 0 8.5l7 6',
+  edit: 'M5 19l1-4L16 5l3 3L9 18zM14 7l3 3',
+  file: 'M6.5 3.5h7.5l4 4v13H6.5zM12 17v-6M9.5 13.5L12 11l2.5 2.5',
   lock: 'M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3',
 } as const;
 export type IconName = keyof typeof PATHS;
@@ -114,21 +116,16 @@ export function EvidenceTable({ evidence, accounts }: { evidence: Evidence[]; ac
     return <Term k={termFor(field, account)}>{month ?? undefined}</Term>;
   };
   return (
-    <table className="evidence">
+    // On a phone two entries are laid out as a grid, so the roles are spelled out: some browsers drop them there.
+    <table className={`evidence${refs.length > 1 ? ' pair' : ''}`} role="table">
       <caption>{t('q.fromReport')}</caption>
-      <tbody>
+      <tbody role="rowgroup">
         {fields.map((field) => {
           const cells = refs.map((ref) => {
             const e = evidence.find((x) => x.account === ref && x.field === field);
-            return <td key={ref ?? 'p'}>{e ? <Value field={field} value={e.value} /> : ''}</td>;
+            return <td key={ref ?? 'p'} role="cell">{e ? <Value field={field} value={e.value} /> : ''}</td>;
           });
-          // Two entries need the full width for their values, so the label gets its own row.
-          return refs.length > 1 ? (
-            <Fragment key={field}>
-              <tr className="wide"><th scope="rowgroup" colSpan={refs.length}>{label(field)}</th></tr>
-              <tr className="values">{cells}</tr>
-            </Fragment>
-          ) : <tr key={field}><th scope="row">{label(field)}</th>{cells}</tr>;
+          return <tr key={field} role="row"><th scope="row" role="rowheader">{label(field)}</th>{cells}</tr>;
         })}
       </tbody>
     </table>
@@ -263,17 +260,6 @@ export function Donut({ parts, middle, note, dim }: {
         </g>
       </svg>
       <span>{middle}<small>{note}</small></span>
-    </div>
-  );
-}
-/** A numbered step, on Home, the dashboard and the letter. */
-export function Step({ n, title, children, state = 'next', as: Heading = 'h2' }: {
-  n: number; title: ReactNode; children?: ReactNode; state?: 'done' | 'now' | 'next'; as?: 'h2' | 'h3';
-}) {
-  return (
-    <div className={`step ${state}`}>
-      <span className="num" aria-hidden="true">{state === 'done' ? <Icon name="check" /> : n}</span>
-      <div><Heading>{title}</Heading>{children}</div>
     </div>
   );
 }

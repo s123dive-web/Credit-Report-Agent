@@ -4,7 +4,7 @@ import type { Account, AccountField } from '../core/types';
 import { money, monthLabel, term } from '../i18n';
 import { useApp } from './app';
 import { BackLink } from './Home';
-import { ConfirmButton, countEntries, fieldNames, openState, termFor, Title } from './parts';
+import { ConfirmButton, countEntries, fieldNames, Icon, openState, termFor, Title } from './parts';
 
 const TEXTS = ['member_name', 'account_type', 'account_number', 'credit_facility_status'] as const;
 const DAYS = ['date_opened', 'date_of_last_payment', 'date_closed', 'date_reported_and_certified'] as const;
@@ -15,11 +15,13 @@ export function ReadCheck() {
   const { accounts } = session!.report;
   return (
     <>
-      <BackLink onBack={() => go({ name: session!.sample === null ? 'upload' : 'samples' })} />
+      <div className="where"><BackLink onBack={() => go({ name: session!.sample === null ? 'upload' : 'samples' })} /></div>
+      <div className="heading">
       <Title>{accounts.length ? t('check.title', countEntries(t, accounts)) : t('check.none')}</Title>
+      <p className="quiet">{t('check.lead')}</p>
+      </div>
       {session!.aiDown && <p className="notice" role="status">{t(session!.aiOff ? 'upload.aiDown' : 'upload.aiSome')}</p>}
-      <p>{t('check.lead')}</p>
-      <ul className="cards">
+      <ul className="rows">
         {accounts.map((a) => <li key={a.ref}><Entry account={a} /></li>)}
       </ul>
       <div className="dock">
@@ -82,14 +84,16 @@ function Entry({ account: a }: { account: Account }) {
       <input name={name} defaultValue={value} inputMode={mode} autoComplete="off" /></label>
   );
   return (
-    <article className="card">
-      <h2>{a.member_name ?? '–'}</h2>
-      <p>{a.account_type ?? '–'} · {t(`card.${openState(a)}`)}
-        {a.current_balance !== null && <> · {t('card.balance', { amount: money(a.current_balance) })}</>}</p>
-      {!!a.unread?.length && <p className="note">{t('check.unread', { fields: fieldNames(lang, a.unread) })}</p>}
-      {!!filled.length && <p className="note">{t('check.repaired', { fields: fieldNames(lang, filled) })}</p>}
+    <article className="read">
       <details open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
-        <summary>{t('check.edit')}</summary>
+        <summary>
+          <span className="id"><h2>{a.member_name ?? '–'}</h2>
+            <span className="kind">{a.account_type ?? '–'} · {t(`card.${openState(a)}`)}</span>
+            {a.current_balance !== null && <span className="kind">{t('card.balance', { amount: money(a.current_balance) })}</span>}</span>
+          <span className="edit"><Icon name="edit" />{t('check.edit')}</span>
+          {!!a.unread?.length && <span className="note">{t('check.unread', { fields: fieldNames(lang, a.unread) })}</span>}
+          {!!filled.length && <span className="note">{t('check.repaired', { fields: fieldNames(lang, filled) })}</span>}
+        </summary>
         {open && (
           <form onSubmit={save} noValidate>
             <p className="quiet">{t('check.dateHint')}</p>

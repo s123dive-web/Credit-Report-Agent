@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { AiOff, pool, repair, reviewAccount } from '../ai/client';
 import { AI_ON } from '../ai/switch';
+import { MAX_PDF_BYTES, MAX_PDF_PAGES } from '../config';
 import type { AiNote } from '../core/flow';
 import { Masker } from '../core/mask';
 import { PdfError, readPdf } from '../pdf/extract';
@@ -8,7 +9,7 @@ import { parseReport } from '../pdf/parse';
 import type { StringKey } from '../i18n/en';
 import { newSession, useApp } from './app';
 import { BackLink } from './Home';
-import { Title } from './parts';
+import { Icon, Title } from './parts';
 
 type State = 'wait' | 'busy' | 'done' | 'failed';
 type Step =
@@ -38,6 +39,7 @@ function loadReader() {
 export function Upload() {
   const { t, go, saved, startSession, update } = useApp();
   const [step, setStep] = useState<Step>({ name: 'choose' });
+  const [over, setOver] = useState(false);
   const stop = useRef<AbortController | null>(null);
   useEffect(() => {
     loadReader().catch(() => { /* tried again, and reported, when a file is chosen */ });
@@ -130,23 +132,41 @@ export function Upload() {
   if (step.name === 'choose') {
     return (
       <>
-        <BackLink />
-        <Title>{t('upload.title')}</Title>
-        {step.error && <p className="notice warn" role="alert" data-testid="upload-error">
-          {t(step.error.key, step.error.bureau ? { bureau: step.error.bureau } : {})}</p>}
-        {step.note && <p className="notice" role="status">{t(step.note)}</p>}
-        <p>{t('upload.lead')}</p>
-        <label className="button primary file">
-          <span>{t(step.error ? 'upload.another' : 'upload.choose')}</span>
-          <input type="file" accept="application/pdf,.pdf" onChange={(e) => {
-            const file = e.target.files?.[0];
-            e.target.value = '';
+        <div className="where"><BackLink /></div>
+        <div className="heading">
+          <Title>{t('upload.title')}</Title>
+          <p className="quiet">{t('upload.lead')}</p>
+        </div>
+        <section className={`drop${over ? ' over' : ''}`} onDragOver={(e) => { e.preventDefault(); setOver(true); }}
+          onDragLeave={() => setOver(false)} onDrop={(e) => {
+            e.preventDefault();
+            setOver(false);
+            const file = e.dataTransfer.files[0];
             if (file) void start(file);
-          }} />
-        </label>
-        <button type="button" className="button plain" onClick={() => go({ name: 'samples' })}>{t('home.sample')}</button>
-        <p className="quiet">{t(AI_ON ? 'home.privacy' : 'home.privacyLocal')}</p>
-        <p className="quiet">{t(AI_ON ? 'upload.private' : 'upload.privateLocal')}</p>
+          }}>
+          {step.error ? <p className="notice warn" role="alert" data-testid="upload-error">
+            {t(step.error.key, step.error.bureau ? { bureau: step.error.bureau } : {})}</p>
+            : <span className="mark"><Icon name="file" /></span>}
+          {step.note && <p className="notice" role="status">{t(step.note)}</p>}
+          <label className="button primary file">
+            <span>{t(step.error ? 'upload.another' : 'upload.choose')}</span>
+            <input type="file" accept="application/pdf,.pdf" onChange={(e) => {
+              const file = e.target.files?.[0];
+              e.target.value = '';
+              if (file) void start(file);
+            }} />
+          </label>
+          <p className="quiet">{t('upload.limits', { mb: MAX_PDF_BYTES / 1024 / 1024, pages: MAX_PDF_PAGES })}<span className="mouse"> {t('upload.drop')}</span></p>
+        </section>
+        <ul className="assure">
+          <li><Icon name="shield" /><span>{t(AI_ON ? 'home.privacy' : 'home.privacyLocal')}</span></li>
+          <li><Icon name="lock" /><span>{t(AI_ON ? 'upload.private' : 'upload.privateLocal')}</span></li>
+          <li><Icon name="check" /><span>{t('upload.nothingSent')}</span></li>
+        </ul>
+        <div className="or">
+          <p>{t('upload.none')}</p>
+          <button type="button" className="button plain" onClick={() => go({ name: 'samples' })}>{t('home.sample')}</button>
+        </div>
       </>
     );
   }
@@ -154,18 +174,20 @@ export function Upload() {
   const cancel = <button type="button" className="button plain" onClick={() => stop.current?.abort()}>{t('app.cancel')}</button>;
   if (step.name === 'reading') {
     return (
-      <>
+      <div className="panel busy">
+        <span className="mark"><Icon name="file" /></span>
         <Title>{t('upload.opening')}</Title>
         <p role="status">{step.of ? t('upload.page', { n: step.page, of: step.of }) : t('upload.opening')}</p>
         <progress max={step.of || 1} value={step.page} aria-label={t('upload.opening')} />
         <div className="skeleton" aria-hidden="true"><i /><i /><i /><i /><i /></div>
         {cancel}
-      </>
+      </div>
     );
   }
   const done = step.list.filter((x) => x.state === 'done' || x.state === 'failed').length;
   return (
-    <>
+    <div className="panel busy">
+      <span className="mark"><Icon name="file" /></span>
       <Title>{t('strip.reading')}</Title>
       <p role="status">{t('upload.account', { n: Math.min(done + 1, step.list.length), of: step.list.length })}</p>
       <progress max={step.list.length} value={done} aria-label={t('strip.reading')} />
@@ -174,7 +196,7 @@ export function Upload() {
       </ul>
       <button type="button" className="button plain" onClick={step.skip}>{t('upload.skipAi')}</button>
       {cancel}
-    </>
+    </div>
   );
 }
 
@@ -186,7 +208,8 @@ function Password({ wrong, answer }: { wrong: boolean; answer: (p: string | null
     if (value) answer(value);
   };
   return (
-    <form className="stack" onSubmit={submit}>
+    <form className="panel" onSubmit={submit}>
+      <span className="mark"><Icon name="lock" /></span>
       <Title>{t('upload.passwordTitle')}</Title>
       {wrong && <p className="error" role="alert">{t('upload.passwordWrong')}</p>}
       <label><span>{t('upload.password')}</span>

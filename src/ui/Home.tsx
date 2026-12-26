@@ -1,8 +1,10 @@
 import { useState } from 'react';
 import { AI_ON } from '../ai/switch';
 import { LENDER_DAYS, RESOLUTION_DAYS } from '../config';
-import { SAMPLE_IDS, sampleInput, sampleReport } from '../data/samples';
-import { lateMonths } from '../core/flow';
+import { DEMO_DAY, SAMPLE_IDS, sampleInput, sampleReport } from '../data/samples';
+import { isStale } from '../core/clock';
+import { parseDate } from '../core/dates';
+import { analyse, lateMonths } from '../core/flow';
 import type { StringKey } from '../i18n/en';
 import { newSession, useApp } from './app';
 import { Icon, PaymentStrip, reasonFor, Title, type IconName } from './parts';
@@ -155,20 +157,39 @@ function usePick() {
     go({ name: 'report' });
   };
 }
+const SAMPLE_ICON: Record<(typeof SAMPLE_IDS)[number], IconName> = { 1: 'lock', 2: 'clock', 3: 'copy', 4: 'person', 5: 'check' };
+/** What is inside each sample, counted by the same checks the app runs. */
+const INSIDE = SAMPLE_IDS.map((id) => {
+  const session = newSession({ report: sampleReport(id), sample: id, input: sampleInput(id) });
+  const day = parseDate(session.report.report_date);
+  return { id, accounts: session.report.accounts.length,
+    questions: day !== null && isStale(day, DEMO_DAY) ? 0 : analyse(session).questions.length };
+});
+
 export function Samples() {
   const { t } = useApp();
   const pick = usePick();
   return (
     <>
-      <BackLink />
-      <Title>{t('samples.title')}</Title>
-      <p>{t('samples.lead')}</p>
+      <div className="where"><BackLink /></div>
+      <div className="heading">
+        <Title>{t('samples.title')}</Title>
+        <p className="quiet">{t('samples.lead')}</p>
+      </div>
       <ul className="picker">
-        {SAMPLE_IDS.map((id) => (
+        {INSIDE.map(({ id, accounts, questions }) => (
           <li key={id}>
             <button type="button" onClick={() => pick(id)}>
-              <span className="num">{id}</span>
-              <span><b>{t(`samples.${id}` as StringKey)}</b><span>{t(`samples.${id}d` as StringKey)}</span></span>
+              <span className="mark"><Icon name={SAMPLE_ICON[id]} /></span>
+              <span className="about">
+                <b>{t(`samples.${id}` as StringKey)}</b>
+                <span>{t(`samples.${id}d` as StringKey)}</span>
+                <span className="chips">
+                  {id === 1 && <em className="on">{t('samples.start')}</em>}
+                  <em>{t('samples.accounts', { n: accounts })}</em>
+                  <em>{questions ? t('samples.questions', { n: questions }) : t('samples.noQuestions')}</em>
+                </span>
+              </span>
               <Icon name="next" />
             </button>
           </li>

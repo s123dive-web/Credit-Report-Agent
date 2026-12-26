@@ -88,7 +88,8 @@ function Draft({ view }: { view: FlagView }) {
   ];
   const lenderMail = mailLink(email, letter('lender'), route === 'lender_cc_bureau' ? BUREAU_EMAIL : undefined);
   const bureauMail = mailLink(BUREAU_EMAIL, letter('bureau'));
-  const mailReady = isEmail(email);
+  // An empty address is fine: the mail app opens with the field left to fill in. A mistyped one is not.
+  const mailReady = !email.trim() || isEmail(email);
 
   if (writing.busy) {
     return (
@@ -116,17 +117,16 @@ function Draft({ view }: { view: FlagView }) {
   );
   return (
     <>
-      <BackLink onBack={() => go({ name: 'result' })} />
+      <div className="where"><BackLink onBack={() => go({ name: 'result' })} /></div>
       <div className="heading">
-        <p className="who">{whoFor(t, account)}</p>
-        <Title>{t('letter.title')}</Title>
+        <Title>{t('letter.for', { who: whoFor(t, account) })}</Title>
         <p className="quiet">{t(`err.${flag.error_type}`)}</p>
       </div>
       {ai === 'failed' && <p className="notice" role="status">{t('letter.template')}</p>}
       <div className="desk">
       <section className="panel read">
       <h2 className="numbered"><span className="num" aria-hidden="true">1</span>{t('letter.read')}</h2>
-      <p>{t('letter.edit')}{lang === 'hi' && ` ${t('letter.english')}`}</p>
+      <p className="quiet">{t('letter.edit')}{lang === 'hi' && ` ${t('letter.english')}`}</p>
       {toLender && (
         <div className="tabs" role="group" aria-label={t('letter.to')}>
           {(['lender', 'bureau'] as const).map((r) => (
@@ -138,7 +138,7 @@ function Draft({ view }: { view: FlagView }) {
       <label className="letter"><span className="sr">{t('letter.text')}</span>
         <textarea lang="en" value={text(tab)} rows={14} spellCheck={false} data-testid="letter"
           onChange={(e) => setText(tab, e.target.value)} /></label>
-      <div className="row">
+      <div className="row tools">
         <CopyButton text={text(tab)} label={t('letter.copyAll')} />
         <button type="button" className="button plain"
           onClick={() => downloadFile(`dispute-letter-${tab}.txt`, text(tab), 'text/plain;charset=utf-8')}>{t('app.download')}</button>
@@ -154,14 +154,15 @@ function Draft({ view }: { view: FlagView }) {
       <h2 className="numbered"><span className="num" aria-hidden="true">2</span>{t('letter.send')}</h2>
       {toLender && (
         <section className="send">
-          <h3><Icon name="mail" />{t('letter.emailLender')}<em>{t('letter.recommended')}</em></h3>
+          <h3>{t('letter.emailLender')}<em>{t('letter.recommended')}</em></h3>
           <p>{t('letter.emailLenderText')}</p>
           <label><span>{t('letter.lenderEmail')}</span>
             <input type="email" value={email} autoComplete="off" onChange={(e) => setEmail(e.target.value)} /></label>
+          {!mailReady && <p className="error" role="status">{t('letter.badEmail')}</p>}
           {lenderMail.short && <p className="note">{t('letter.mailShort')}</p>}
           <a className={`button primary ${mailReady ? '' : 'off'}`} role="link" aria-disabled={!mailReady}
             href={mailReady ? lenderMail.href : undefined}
-            onClick={() => { if (mailReady) setOpened(true); }}>{t('letter.openMail')}</a>
+            onClick={() => { if (mailReady) setOpened(true); }}><Icon name="mail" />{t('letter.openMail')}</a>
         </section>
       )}
       {portal}
@@ -191,7 +192,7 @@ function Draft({ view }: { view: FlagView }) {
             <label><span>{t('letter.sentOn')}</span>
               <input type="date" value={sentOn} max={iso(now)} onChange={(e) => setSentOn(e.target.value)} /></label>
             {error && <p className="error" role="alert">{error}</p>}
-            <button type="button" className="button primary" data-testid="sent" onClick={markSent}>{t('letter.sent')}</button>
+            <button type="button" className="button primary" data-testid="sent" onClick={markSent}><Icon name="check" />{t('letter.sent')}</button>
           </>
         )}
       </section>

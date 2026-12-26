@@ -107,6 +107,19 @@ test('5. each kind of bad file gets its own plain message', async ({ page }) => 
   await expect(page.locator('.picker button')).toHaveCount(5);
 });
 
+test('a report can be dropped on the page', async ({ page }) => {
+  await page.goto('./#/upload');
+  const data = await page.evaluateHandle(() => {
+    const d = new DataTransfer();
+    d.items.add(new File(['not a pdf'], 'notes.pdf', { type: 'application/pdf' }));
+    return d;
+  });
+  await page.locator('.drop').dispatchEvent('dragover', { dataTransfer: data });
+  await expect(page.locator('.drop')).toHaveClass(/over/);
+  await page.locator('.drop').dispatchEvent('drop', { dataTransfer: data });
+  await expect(page.getByTestId('upload-error')).toContainText('not a PDF');
+});
+
 test('a locked PDF asks for its password here, and the password goes nowhere', async ({ page }) => {
   const bodies = await backend(page);
   await upload(page, 'tests/fixtures/locked-sample-1.pdf');
