@@ -113,7 +113,7 @@ export const writeLetter: Task<LetterIn, LetterWording> = {
 - wrong_status: the borrower repaid in full, so the status printed in "credit_facility_status" is wrong. Say that the entry shows that status and that "I repaid this loan in full". Ask for that status to be removed, never for the loan to be shown as settled or written off.
 - not_your_loan: the borrower never took this loan.
 "facts" are the values printed in the report. "months" are the months concerned.
-"what": two to four plain, polite sentences in the first person saying what is wrong. "ask": one or two sentences starting with "Please", asking for that mistake to be corrected.
+"what": two to four plain, polite sentences in the first person saying what is wrong. "ask": one or two sentences starting with "Please", asking for that mistake to be corrected and naming what to change. Never use the word "settled" unless it is the status printed in the report.
 Use only these facts. Write dates, months and amounts as they are given. Do not mention field names. Do not mention any law, regulator, deadline, money claim, document, attachment, cause or blame, and do not add a greeting or a signature. ${DATA_RULE}`,
   accepts: () => true,
   data: letterData,

@@ -207,7 +207,7 @@ describe('what each task keeps (M3, M5, M9)', () => {
   it('review drops the false alarms the real AI raised on healthy entries', async () => {
     const account = { date_opened: '10/01/2024', date_of_last_payment: '02/12/2026', date_closed: null, date_reported_and_certified: '30/11/2026',
       payment_start_date: '01/01/2024', payment_end_date: '01/11/2026', current_balance: 0, amount_overdue: 5000, actual_payment_amount: 41000,
-      sanctioned_amount: 400000, repayment_tenure: 36, emi_amount: 13770 };
+      sanctioned_amount: 400000, repayment_tenure: 36, emi_amount: 13770, credit_limit: 200000 };
     const real = { topic: 'amounts', reason: 'The account shows a current balance of zero but also lists an overdue amount of 5000', fields: ['current_balance', 'amount_overdue'] };
     const seen = vi.fn<Provider>(async () => ({ items: [
       { topic: 'dates', reason: 'The payment start date (01/01/2024) is earlier than the account opening date (10/01/2024).', fields: ['payment_start_date', 'date_opened'] },
@@ -216,6 +216,8 @@ describe('what each task keeps (M3, M5, M9)', () => {
       { topic: 'payments', reason: 'The payment history shows zeros, indicating no payments were made.', fields: ['current_balance'] },
       { topic: 'amounts', reason: 'amount_overdue exceeds current_balance', fields: ['amount_overdue', 'current_balance'] },
       { topic: 'dates', reason: 'The last payment date is before the opening date.', fields: ['date_opened', 'date_of_last_payment'] },
+      { topic: 'amounts', reason: 'The credit limit of 200000 exceeds the sanctioned amount of 400000.', fields: ['credit_limit', 'sanctioned_amount'] },
+      { topic: 'status', reason: 'Sanctioned amount is present but there is no closing date.', fields: ['sanctioned_amount', 'date_closed'] },
       real,
     ] }));
     const r = await run('review', review, request({ ...ids(), account, payment_history: { '2026-01': '000' }, found: [] }), { env, store: open, providers: [seen] });
@@ -236,6 +238,12 @@ describe('what each task keeps (M3, M5, M9)', () => {
       'Please correct the status to reflect the loan has been settled.')).toBe(502);
     expect(await ask('The entry says Settled, but I repaid this loan in full.', 'Please show this loan as settled in my report.')).toBe(502);
     expect(await ask('The entry says Settled, but I repaid this loan in full.', "Please remove the status 'Settled' from this entry.")).toBe(200);
+    expect(await ask('The credit_facility_status shows Settled but I repaid this loan in full.', 'Please remove the Settled status from this entry.')).toBe(502);
+    const closed = async (what: string, please: string) => (await send(letter({ error: 'balance_after_closure', facts }), {},
+      { providers: [async () => ({ what, ask: please })] })).status;
+    expect(await closed('My loan was closed, yet the report still lists a balance.', 'Please correct the balance to reflect that the loan has been fully settled and closed.')).toBe(502);
+    expect(await closed('My loan was closed, yet the report still lists a balance.', 'Please correct this mistake.')).toBe(502);
+    expect(await closed('My loan was closed, yet the report still lists a balance.', 'Please correct the balance shown for this closed loan.')).toBe(200);
   });
   it('writeLetter does not pass the last payment date off as the closing date', async () => {
     const seen = vi.fn<Provider>(async () => ({ what: 'I closed my loan with KONKAN FINANCE LTD on 02/08/2026, yet it is still shown as open.', ask: 'Please correct this entry in the report.' }));
