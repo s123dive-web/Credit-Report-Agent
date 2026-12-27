@@ -435,6 +435,11 @@ export const hi: Record<StringKey, string> = {
 
   // Dashboard, plan and guidance
   'strip.stepOf': 'चरण {n}, कुल 5',
+  'strip.allDone': 'सभी 5 चरण अभी के लिए पूरे।',
+  'strip.allClosed': 'सभी 5 चरण पूरे।',
+  'strip.restUntil': '{date} तक और कुछ नहीं करना है।',
+  'strip.restClaim': 'आपका दावा भेज दिया गया है। जवाब का इंतज़ार करें।',
+  'strip.restClosed': 'सभी मामले बंद हैं।',
   'strip.help.reading': 'देखें कि मैंने सही पढ़ा',
   'strip.help.checking': 'देखें मुझे क्या मिला',
   'strip.help.asking': 'हर बात पर हाँ या नहीं दबाएँ',
@@ -498,6 +503,8 @@ export const hi: Record<StringKey, string> = {
   'tracker.lateMoney': 'अब तक आपको मिलने वाले',
   'tracker.noDate': 'कोई नहीं',
   'tracker.nextStep': 'आपका अगला कदम',
+  'tracker.restTitle': 'अभी के लिए आपका काम पूरा है',
+  'tracker.doneTitle': 'सब पूरा हो गया',
   'tracker.nextWait': 'अभी कुछ नहीं करना है। {date} तक जवाब का इंतज़ार करें।',
   'tracker.nextAsk': '{who} का समय पूरा हुआ। क्या यह ठीक हो गया?',
   'tracker.nextDone': 'सभी मामले बंद हैं। अपनी अगली रिपोर्ट में एंट्री जाँचें।',
