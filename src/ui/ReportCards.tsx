@@ -11,7 +11,7 @@ import { Ask, askId, DETAILS_KEY, DetailsForm, Enquiries } from './Answers';
 import { useApp } from './app';
 import { BackLink } from './Home';
 import { PickPdf } from './pdfFile';
-import { countEntries, Donut, fieldNames, Icon, MarkTerms, openState, PaymentStrip, reasonFor, STATE_ICON, Term, termFor, Tile, Title, Value } from './parts';
+import { countEntries, Donut, fieldNames, Icon, MarkTerms, noteText, openState, PaymentStrip, reasonFor, STATE_ICON, Term, termFor, Tile, Title, Value } from './parts';
 
 const ORDER: CardState[] = ['wrong', 'ask', 'unread', 'fine'];
 
@@ -260,7 +260,7 @@ function Card({ account: a, state, flags, stale, onNotMine }: {
   // Too old to dispute from: say what was found, and ask nothing.
   const lines = stale ? flags.map((f) => reasonFor(t, lang, f.flag, a)) : [];
   const late = stale ? flags.flatMap((f) => lateMonths(f.flag)) : [];
-  const why = [...lines, ...notes.map((n) => t('card.check', { reason: n.reason })),
+  const why = [...lines, ...notes.map((n) => noteText(t, lang, n)),
     ...(unread ? [t('card.unreadReason', { fields: fieldNames(lang, unread.fields) })] : [])];
   return (
     <article className={`acct state-${state}`} data-testid={`card-${a.ref}`} data-state={state}>
