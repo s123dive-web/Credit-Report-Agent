@@ -7,10 +7,13 @@ const reply = (user: string): unknown => {
   if ('missing' in d) {
     // Reads the cell after the label, as a model would.
     const rows = (d.text as string).split('\n').map((r) => r.split(' | '));
-    const label: Record<string, string> = { date_closed: 'CLOSURE DATE', current_balance: 'BALANCE TODAY' };
+    const label: Record<string, string[]> = { date_closed: ['CLOSURE DATE', 'CLOSING DAY'], current_balance: ['BALANCE TODAY'] };
     return { values: (d.missing as string[]).flatMap((field) => {
-      const row = rows.find((r) => r.includes(label[field] ?? ''));
-      return row ? [{ field, value: row[row.indexOf(label[field]!) + 1] }] : [];
+      for (const l of label[field] ?? []) {
+        const row = rows.find((r) => r.includes(l));
+        if (row) return [{ field, value: row[row.indexOf(l) + 1] }];
+      }
+      return [];
     }) };
   }
   if ('found' in d) return { items: [] };

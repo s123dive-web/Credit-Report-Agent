@@ -15,7 +15,7 @@ npm ci
 npm run dev        # http://localhost:5173, or: npm run build && npm start
 ```
 
-Node 22.12 or a newer 22. "Try with a sample report" needs no key and no network. Uploads work without a key too, using the built-in rules only.
+Node 22.19 or a newer 22. "Try with a sample report" needs no key and no network. Uploads work without a key too, using the built-in rules only.
 
 ```
 npm run verify     # types, lint, tests, build, secret scan, browser tests
@@ -67,11 +67,36 @@ The address is https://s123dive-web.github.io/Credit-Report-Agent/. If the first
 | Command | Build | AI |
 |---|---|---|
 | `npm run build:pages` | `dist-pages/`, for GitHub Pages | left out; nothing is sent |
+| `npm run build:cloudflare` | `dist-cloudflare/`, for Cloudflare | on, free, no key |
 | `npm run build` and `npm start` | `dist/` and `server/` | on, once a key is set |
 
-## Later: turn the AI on (Firebase App Hosting)
+## Turn the AI on for free (Cloudflare)
 
-The AI needs a server to keep the key secret, which GitHub Pages does not have. The server is in this repository and its tests run on every push, so turning it on needs settings, not code. Firebase then serves the whole site at its own address.
+This runs the whole app with the AI on Cloudflare's **Workers Free** plan: the site, the three tasks and the AI models. It needs a Cloudflare account, but no card and no AI key.
+
+1. Create an account at [dash.cloudflare.com](https://dash.cloudflare.com/sign-up).
+2. Open **Workers & Pages**, choose **Create application**, then import a GitHub repository. Allow Cloudflare on this repository only, and pick it.
+3. Keep the name `credit-report-agent`: it must match `wrangler.jsonc`, or the build fails. The live branch is `main`. Leave the build command empty and the deploy command as `npx wrangler deploy`, which also builds the site.
+4. Deploy. The address ends in `.workers.dev`. From then on, Cloudflare puts every change to `main` online by itself. The free plan has [3,000 build minutes a month](https://developers.cloudflare.com/workers/ci-cd/builds/limits-and-pricing/).
+5. Open the address, upload `sample-data/sample-credit-report-1-*.pdf`, and open a letter. If it does not say "standard wording", the AI wrote it.
+
+The names of the buttons may differ a little: these steps come from Cloudflare's documentation and have not been run on a real account.
+
+What to know:
+
+- **It cannot run up a bill.** The free plan gives [10,000 "neurons" of AI a day](https://developers.cloudflare.com/workers-ai/platform/pricing/). Past that, Cloudflare refuses until midnight UTC, and the app carries on with its rules and standard letters. This holds as long as the account stays on the Free plan.
+- **Models.** `gpt-oss-20b`, then `llama-3.3-70b-instruct-fp8-fast` if the first fails. Both are open models that Cloudflare runs. Cloudflare limits some models to its paid plan; if it ever does that to these, the app falls back to its rules, and `AI_MODEL` in the Worker's settings can name another.
+- **Privacy.** Cloudflare says it [does not train on this text or keep it](https://developers.cloudflare.com/workers-ai/platform/data-usage/). The text is masked first, as below.
+- **Settings**, all optional, as variables in the Worker's settings: `AI_ENABLED` (`false` switches the AI off), `AI_MODEL` (a model id starting `@cf/`) and `AI_DAILY_LIMIT`. They survive a new version.
+- The daily counters are in a small Cloudflare database (a Durable Object). Every id in it is scrambled.
+- Cloudflare does not wait for the tests in GitHub Actions. To keep a failing change off the site, protect `main` in GitHub (**Settings → Rules**): require a pull request and the `verify` check.
+- The GitHub Pages site can stay online beside it, without the AI. Each address keeps its own tracker in the browser.
+
+Why not another free service: Firebase App Hosting needs a billing card, Vercel's free plan is for [non-commercial personal use only](https://vercel.com/docs/v2/platform/fair-use-policy), and both would still need an AI key from somewhere else.
+
+## Or turn it on with your own AI key (Firebase App Hosting)
+
+Use this for a paid AI service such as Claude. The key needs a server to stay secret, which GitHub Pages does not have. The server is in this repository and its tests run on every push, so turning it on needs settings, not code. Firebase then serves the whole site at its own address.
 
 Deployment is still from GitHub only. Firebase watches `main` and puts every change to it online by itself. There is no deploy command, no command-line login and no deploy key.
 
@@ -136,7 +161,7 @@ On the GitHub Pages site nothing from the report leaves the browser. The points 
 - Name, date of birth, address, PAN, Aadhaar, phone, email and account numbers are replaced with stand-ins before any text is sent. If the borrower's name cannot be read, nothing is sent.
 - One entry is sent at a time. The personal, contact and employment sections are never sent.
 - What the AI service does see: lender names, loan types, dates, amounts and payment marks.
-- The server stores no report text. It logs only the task, a result code, the number of tries and the time taken. The hosting service keeps its own request logs, which include network addresses. The app's counters hold random ids and a scrambled form of the network address, for two days.
+- The server stores no report text. It logs only the task, a result code, the number of tries and the time taken. The hosting service keeps its own request logs, which include network addresses. The app's counters hold random ids and a scrambled form of the network address, for about two days.
 - The browser keeps only what a sent dispute needs. A report being worked on is cleared when the tab closes. "Delete my data" removes everything.
 - No accounts, cookies, analytics or outside scripts.
 
