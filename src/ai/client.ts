@@ -1,5 +1,5 @@
 // Calls our own backend. Every request passes the masker's last gate first.
-import { cleanItems, wordingIsSafe, type LetterWording, type ReviewItem } from '../core/ai-checks';
+import { cleanItems, wordingFits, wordingIsSafe, type LetterWording, type ReviewItem } from '../core/ai-checks';
 import { runChecks } from '../core/engine';
 import { letterEvidence, type LetterContext } from '../core/letters';
 import { Masker } from '../core/mask';
@@ -110,7 +110,7 @@ export async function wordLetter(c: LetterContext, who: Who, signal: AbortSignal
   const months = evidence.filter((e) => e.field.startsWith('payment_history.')).map((e) => e.field.slice(16));
   const reply = await call('/api/write-letter', who, { error: c.flag.error_type, facts, months }, masker, signal) as LetterWording | null;
   if (!reply || typeof reply.what !== 'string' || typeof reply.ask !== 'string') return null;
-  if (!wordingIsSafe(reply, JSON.stringify([facts, months]))) return null;
+  if (!wordingIsSafe(reply, JSON.stringify([facts, months])) || !wordingFits(c.flag.error_type, reply)) return null;
   const real = { what: masker.unmask(reply.what), ask: masker.unmask(reply.ask) };
   // A stand-in we never issued would show up in the letter, so such a reply is not used.
   return /\[[A-Z_\d]+\]/.test(real.what + real.ask) ? null : real;

@@ -1,5 +1,8 @@
 // The three fixed tasks. Every prompt is here. The browser sends data only.
-import { appearsIn, cleanItems, LETTER_NEVER_BY_AI, TOPICS, wordingIsSafe, type LetterWording, type ReviewItem } from '../../src/core/ai-checks.js';
+import {
+  appearsIn, cleanItems, LETTER_NEVER_BY_AI, NOT_REVIEWED, TOPICS, wordingFits, wordingIsSafe, type LetterWording, type ReviewItem,
+} from '../../src/core/ai-checks.js';
+import type { ErrorType } from '../../src/core/types.js';
 import type { Schema } from './schema.js';
 
 export const FIELDS = ['member_name', 'account_type', 'account_number', 'ownership', 'date_opened', 'date_of_last_payment',
@@ -60,15 +63,35 @@ export const review: Task<ReviewIn, { items: ReviewItem[] }> = {
       fields: { type: 'array', maxItems: 6, items: field },
     }) },
   }),
-  system: `You look at one account entry from a CIBIL credit report. A program has already run its own checks; "found" lists what it found. Point out at most three other things that do not fit together inside this entry, such as two dates or amounts that contradict each other. For each, give a topic, one short plain sentence for the borrower, and the fields it rests on. Say what does not fit, not what caused it. Do not repeat anything in "found". Do not comment on a null field, on XXX marks, on interest rates, or on whether a loan was wise. Never say the entry is wrong and never give advice. Most entries have nothing odd: then return an empty list. ${DATA_RULE}`,
+  system: `You look at one account entry from a CIBIL credit report. A program has already run its own checks; "found" lists what it found. Point out at most three other things that do not fit together inside this entry, such as two dates or amounts that contradict each other. For each, give a topic, one short plain sentence for the borrower, and the fields it rests on. Say what does not fit, not what caused it. Do not repeat anything in "found". In the payment marks, 000 and STD mean paid on time and XXX means not reported; none of these is odd, and neither is a payment before the closing date. Do not comment on a null field, on payment marks, or on whether a loan was wise. Dates are DD/MM/YYYY: a date clash means only that a last payment is before the opening, or a closing is before the opening or the last payment. Name fields in plain words, such as "last payment date". Never say the entry is wrong and never give advice. Most entries have nothing odd: then return an empty list. ${DATA_RULE}`,
   accepts: () => true,
-  data: ({ account, payment_history, found }) => ({ account, payment_history, found }),
+  data: ({ account, payment_history, found }) => ({
+    account: Object.fromEntries(Object.entries(account).filter(([k]) => !NOT_REVIEWED.has(k))), payment_history, found,
+  }),
   check: (r, b) => ({
     items: cleanItems(r.items, { ...b.account, payment_history: b.payment_history }, JSON.stringify([b.account, b.payment_history])),
   }),
 };
 
-interface LetterIn { error: string; facts: { field: string; value: string }[]; months: string[] }
+interface LetterIn { error: ErrorType; facts: { field: string; value: string }[]; months: string[] }
+const AMOUNT = /amount|balance|limit$/;
+const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const monthName = (_: string, year: string, month: string) => `${MONTH_NAMES[Number(month) - 1] ?? month} ${year}`;
+const YEAR_MONTH = /\b(\d{4})-(\d{2})\b(?!-)/g;
+/** What the model sees: amounts and months written as they should appear in a letter. */
+const letterData = ({ error, facts, months }: LetterIn) => ({
+  error,
+  facts: facts
+    // The borrower said the loan is closed, not when. The last payment date must not be passed off as the closing date.
+    .filter((f) => !(error === 'closed_still_open' && f.field === 'date_of_last_payment'))
+    .map((f) => (AMOUNT.test(f.field) && /^\d+(\.\d+)?$/.test(f.value)
+      ? { field: f.field, value: `Rs ${Number(f.value).toLocaleString('en-IN')}` } : f)),
+  months: months.map((m) => m.replace(YEAR_MONTH, monthName)),
+});
+/** Plain hyphens, spaces and quotes, and months in words. */
+const tidy = (s: string) => s.replace(/[\u2010\u2011]/g, '-').replace(/[\u00a0\u202f\u2009]/g, ' ').replace(/[\u2018\u2019]/g, "'")
+  .replace(/[\u201c\u201d]/g, '"').replace(YEAR_MONTH, monthName).trim();
+
 export const writeLetter: Task<LetterIn, LetterWording> = {
   input: request({
     error: { type: 'string', enum: ERROR_TYPES.filter((t) => t !== LETTER_NEVER_BY_AI) },
@@ -84,15 +107,19 @@ export const writeLetter: Task<LetterIn, LetterWording> = {
 - late_mark_after_closure: a late payment is shown for a month after the loan was closed.
 - closing_date_before_opening_date: the closing date is earlier than the opening date.
 - duplicate_entry: the same loan is listed twice. Fields starting "other." belong to the second listing.
-- closed_still_open: the borrower closed the loan, but no closing date is shown.
+- closed_still_open: the borrower closed the loan, but no closing date is shown. The day it was closed is not known: do not give one.
 - late_update_after_repayment: the borrower repaid in full on the date of last payment, but a balance and late marks are still shown.
 - wrong_overdue_mark: the borrower paid on time in the listed months, but they are marked late.
-- wrong_status: the borrower repaid in full, but the status says otherwise.
+- wrong_status: the borrower repaid in full, so the status printed in "credit_facility_status" is wrong. Say that the entry shows that status and that "I repaid this loan in full". Ask for that status to be removed, never for the loan to be shown as settled or written off.
 - not_your_loan: the borrower never took this loan.
 "facts" are the values printed in the report. "months" are the months concerned.
 "what": two to four plain, polite sentences in the first person saying what is wrong. "ask": one or two sentences starting with "Please", asking for that mistake to be corrected.
-Use only these facts. Write dates as they are given. Do not mention any law, regulator, deadline, money claim, document, attachment, cause or blame, and do not add a greeting or a signature. ${DATA_RULE}`,
+Use only these facts. Write dates, months and amounts as they are given. Do not mention field names. Do not mention any law, regulator, deadline, money claim, document, attachment, cause or blame, and do not add a greeting or a signature. ${DATA_RULE}`,
   accepts: () => true,
-  data: ({ error, facts, months }) => ({ error, facts, months }),
-  check: (r, b) => (wordingIsSafe(r, JSON.stringify([b.facts, b.months])) ? { what: r.what.trim(), ask: r.ask.trim() } : null),
+  data: letterData,
+  check: (r, b) => {
+    const { facts, months } = letterData(b);
+    const w = { what: tidy(r.what), ask: tidy(r.ask) };
+    return wordingIsSafe(w, JSON.stringify([facts, months, b.months])) && wordingFits(b.error, w) ? w : null;
+  },
 };
