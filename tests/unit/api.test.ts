@@ -207,7 +207,8 @@ describe('what each task keeps (M3, M5, M9)', () => {
   it('review drops the false alarms the real AI raised on healthy entries', async () => {
     const account = { date_opened: '10/01/2024', date_of_last_payment: '02/12/2026', date_closed: null, date_reported_and_certified: '30/11/2026',
       payment_start_date: '01/01/2024', payment_end_date: '01/11/2026', current_balance: 0, amount_overdue: 5000, actual_payment_amount: 41000,
-      sanctioned_amount: 400000, repayment_tenure: 36, emi_amount: 13770, credit_limit: 200000 };
+      sanctioned_amount: 400000, repayment_tenure: 36, emi_amount: 13770, credit_limit: 200000,
+      member_name: 'KONKAN FINANCE LTD', ownership: 'Individual' };
     const real = { topic: 'amounts', reason: 'The account shows a current balance of zero but also lists an overdue amount of 5000', fields: ['current_balance', 'amount_overdue'] };
     const seen = vi.fn<Provider>(async () => ({ items: [
       { topic: 'dates', reason: 'The payment start date (01/01/2024) is earlier than the account opening date (10/01/2024).', fields: ['payment_start_date', 'date_opened'] },
@@ -218,11 +219,12 @@ describe('what each task keeps (M3, M5, M9)', () => {
       { topic: 'dates', reason: 'The last payment date is before the opening date.', fields: ['date_opened', 'date_of_last_payment'] },
       { topic: 'amounts', reason: 'The credit limit of 200000 exceeds the sanctioned amount of 400000.', fields: ['credit_limit', 'sanctioned_amount'] },
       { topic: 'status', reason: 'Sanctioned amount is present but there is no closing date.', fields: ['sanctioned_amount', 'date_closed'] },
+      { topic: 'status', reason: 'The account lists the member as KONKAN FINANCE LTD yet ownership is Individual, which does not align.', fields: ['member_name', 'ownership'] },
       real,
     ] }));
     const r = await run('review', review, request({ ...ids(), account, payment_history: { '2026-01': '000' }, found: [] }), { env, store: open, providers: [seen] });
     expect(await r.json()).toEqual({ items: [real] });
-    expect(seen.mock.calls[0]![0].user).not.toMatch(/payment_start_date|emi_amount|date_reported/);
+    expect(seen.mock.calls[0]![0].user).not.toMatch(/payment_start_date|emi_amount|date_reported|member_name/);
   });
   it('review keeps a remark about dates that really are out of order', async () => {
     const account = { date_opened: '05/02/2023', date_of_last_payment: '01/01/2022', date_closed: null };
