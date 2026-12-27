@@ -6,7 +6,7 @@ A borrower in India uploads a CIBIL report PDF. The app reads it, checks every e
 
 This tool drafts documents for you to review and send. It is not legal or financial advice.
 
-All data in `sample-data/` is made up. Screenshots at phone width are in [`docs/screens/`](docs/screens/). The video script is in [`docs/demo-script.md`](docs/demo-script.md). The slide deck for the AI Agent Hackathon 2026 is [`docs/AI-Agent-Hackathon-2026-s123.dive.pptx`](docs/AI-Agent-Hackathon-2026-s123.dive.pptx).
+All data in `sample-data/` is made up. Screenshots at phone width are in [`docs/screens/`](docs/screens/). The video script is in [`docs/demo-script.md`](docs/demo-script.md). The slide deck for the AI Agent Hackathon 2026 is [`docs/AI-Agent-Hackathon-2026-Suresh-Solo.pptx`](docs/AI-Agent-Hackathon-2026-Suresh-Solo.pptx).
 
 ## Try it
 
