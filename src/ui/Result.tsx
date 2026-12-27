@@ -4,7 +4,7 @@ import type { StringKey } from '../i18n/en';
 import { longDate } from '../i18n';
 import { useApp } from './app';
 import { BackLink } from './Home';
-import { Disclaimer, Icon, reportIsStale, whoFor, Title } from './parts';
+import { Disclaimer, Icon, noteText, reportIsStale, whoFor, Title } from './parts';
 
 export function Result() {
   const { t, lang, go, session, analysis, saved, today } = useApp();
@@ -112,7 +112,7 @@ export function Result() {
         <section className="panel">
           <h2>{t('result.check')}</h2>
           <p>{t('result.checkText')}</p>
-          <ul className="plainlist">{notes.map(({ a, n }, i) => <li key={i}>{a.member_name ?? '–'}: {n.reason}</li>)}</ul>
+          <ul className="plainlist">{notes.map(({ a, n }, i) => <li key={i}>{a.member_name ?? '–'}: {lang === 'en' ? n.reason : noteText(t, lang, n)}</li>)}</ul>
         </section>
       )}
       </div>

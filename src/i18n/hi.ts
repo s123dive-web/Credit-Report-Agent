@@ -167,6 +167,7 @@ export const hi: Record<StringKey, string> = {
   'card.noBalance': 'बकाया नहीं दिखाया गया',
   'card.unreadReason': 'नहीं पढ़ा: {fields}। जिन जाँचों में इनकी ज़रूरत थी वे छोड़ दी गईं।',
   'card.check': 'कृपया इसे जाँचें: {reason}',
+  'card.checkFields': 'इन्हें अपने रिकॉर्ड से मिलाएँ: {fields}।',
   'strip12.label': 'पिछले 12 महीने: {late} देर से, {ok} समय पर, {none} दर्ज नहीं',
   'strip12.title': 'पिछले 12 महीने',
   'strip12.none': 'भुगतान का इतिहास नहीं है',

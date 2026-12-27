@@ -180,3 +180,21 @@ test('a report with a field I could not read stops at the read check', async ({ 
   await page.getByRole('button', { name: 'Yes, that looks right' }).click();
   await expect(page.getByTestId('verdict')).toBeVisible();
 });
+
+test('what the AI noticed is shown in Hindi as the fields to compare, never as an English sentence', async ({ page }) => {
+  const reason = 'The current balance does not fit the sanctioned amount.';
+  await page.route('**/api/*', (route) => route.fulfill({ json: route.request().url().includes('/api/review')
+    ? { items: [{ topic: 'amounts', reason, fields: ['current_balance', 'sanctioned_amount'] }] } : { error: { code: 'ai_failed' } },
+  status: route.request().url().includes('/api/review') ? 200 : 502 }));
+  await upload(page, pdf(1));
+  await expect(page.getByTestId('verdict')).toBeVisible();
+  await expect(page.getByText(`Please check this: ${reason}`).first()).toBeVisible();
+  await page.getByRole('button', { name: 'हिन्दी' }).click();
+  await expect(page.getByText(reason)).toHaveCount(0);
+  await expect(page.getByText(/^इन्हें अपने रिकॉर्ड से मिलाएँ: .+, .+।$/).first()).toBeVisible();
+  await page.goto('/#/result');
+  await expect(page.getByText(/इन्हें अपने रिकॉर्ड से मिलाएँ/).first()).toBeVisible();
+  await expect(page.getByText(reason)).toHaveCount(0);
+  await page.getByRole('button', { name: 'English' }).click();
+  await expect(page.getByText(reason).first()).toBeVisible();
+});

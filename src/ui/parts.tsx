@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { isStale } from '../core/clock';
 import { parseDate } from '../core/dates';
-import { lateMonths, type CardState } from '../core/flow';
+import { lateMonths, type AiNote, type CardState } from '../core/flow';
 import { isLate, lastTwelve } from '../core/stats';
 import type { Account, AccountField, Evidence, Flag, Report } from '../core/types';
 import { longDate, money, monthInitial, monthLabel, term, type Lang, type T } from '../i18n';
@@ -107,6 +107,13 @@ export function Value({ field, value }: { field: string; value: unknown }) {
 }
 export const fieldNames = (lang: Lang, fields: string[]): string =>
   [...new Set(fields.map((f) => term(lang, termFor(f)).label))].join(', ');
+
+/**
+ * What the AI review noticed. It writes in English only, so in any other language
+ * the note names the fields to look at, in that language.
+ */
+export const noteText = (t: T, lang: Lang, note: AiNote): string =>
+  (lang === 'en' ? t('card.check', { reason: note.reason }) : t('card.checkFields', { fields: fieldNames(lang, note.fields) }));
 
 /** The exact fields a flag rests on. Two entries are shown side by side. Each term is explained in the full entry. */
 export function Facts({ evidence, accounts }: { evidence: Evidence[]; accounts: Account[] }) {

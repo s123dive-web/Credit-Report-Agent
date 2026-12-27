@@ -166,6 +166,7 @@ export const en = {
   'card.noBalance': 'Balance not shown',
   'card.unreadReason': 'Not read: {fields}. Checks that need them were skipped.',
   'card.check': 'Please check this: {reason}',
+  'card.checkFields': 'Compare these with your own records: {fields}.',
   'strip12.label': 'Last 12 months: {late} late, {ok} on time, {none} not reported',
   'strip12.title': 'Last 12 months',
   'strip12.none': 'No payment history',
