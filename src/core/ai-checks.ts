@@ -46,10 +46,11 @@ const NEVER = /fraud|crim|theft|stolen|steal|scam|forg(e|ed|ery)\b|illegal|unlaw
 
 /**
  * Fields the review does not look at. A healthy entry often seems odd on these: the start and end dates only say which
- * months the payment marks cover, a payment can come after the reporting date, and instalments cannot be worked out from one entry.
+ * months the payment marks cover, a payment can come after the reporting date, instalments cannot be worked out from one entry,
+ * and on a card the sanctioned amount is the most ever used, which need not match the limit.
  */
 export const NOT_REVIEWED: ReadonlySet<string> = new Set<AccountField>(['payment_start_date', 'payment_end_date',
-  'date_reported_and_certified', 'repayment_tenure', 'emi_amount', 'actual_payment_amount', 'payment_frequency', 'rate_of_interest']);
+  'date_reported_and_certified', 'repayment_tenure', 'emi_amount', 'actual_payment_amount', 'payment_frequency', 'rate_of_interest', 'credit_limit', 'cash_limit']);
 
 /** The order these dates must come in. */
 const IN_ORDER = ['date_opened', 'date_of_last_payment', 'date_closed'] as const;
@@ -64,6 +65,8 @@ export function cleanItems(items: ReviewItem[], account: Record<string, unknown>
   return items.filter((i) => {
     const fields = i.fields.filter((f) => f in account && !NOT_REVIEWED.has(f));
     return fields.length > 0 && fields.length === i.fields.length && i.reason.trim().length >= 8
+      // A dash in the report is not odd.
+      && fields.every((f) => account[f] !== null)
       // Payment marks have no field a remark could point to, and a field's own name is not plain language.
       && !/histor|[a-z]_[a-z]/i.test(i.reason)
       && (!(i.topic === 'dates' || fields.every((f) => f.startsWith('date_'))) || datesClash(fields, account))
@@ -95,7 +98,10 @@ const MUST_SAY: Partial<Record<ErrorType, RegExp[]>> = {
 /** True when the letter argues the mistake the borrower confirmed, and not something else or the opposite. */
 export function wordingFits(error: ErrorType, w: LetterWording): boolean {
   if (!(MUST_SAY[error] ?? []).every((re) => re.test(w.what))) return false;
-  if (error !== 'wrong_status') return true;
+  // A field's own name is not plain language, and the request must say what to change.
+  if (/[a-z]_[a-z]/.test(`${w.what} ${w.ask}`) || /^please (correct|fix) (this|the) (mistake|error)\.?$/i.test(w.ask.trim())) return false;
+  // "Settled" is a bad mark on a credit report. Only a letter about that status may use the word.
+  if (error !== 'wrong_status') return !/settle|written[- ]off|write[- ]off/i.test(`${w.what} ${w.ask}`);
   // It may ask for "Settled" to be removed, never for the loan to be shown as settled.
   const ask = w.ask.replace(/\b(remov\w*|delet\w*|instead of|rather than)\b[^.]*?\b(settled|written[- ]off)\b/gi, '');
   return !/settled|written[- ]off/i.test(ask);
