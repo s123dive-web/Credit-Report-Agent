@@ -48,10 +48,12 @@ const NEVER = /fraud|crim|theft|stolen|steal|scam|forg(e|ed|ery)\b|illegal|unlaw
  * Fields the review does not look at. A healthy entry often seems odd on these: the start and end dates only say which
  * months the payment marks cover, a payment can come after the reporting date, instalments cannot be worked out from one entry,
  * on a card the sanctioned amount is the most ever used, which need not match the limit,
+ * a home is usually worth more than the loan taken against it,
  * and the member name is the lender, which says nothing about whose account it is.
  */
 export const NOT_REVIEWED: ReadonlySet<string> = new Set<AccountField>(['payment_start_date', 'payment_end_date',
-  'date_reported_and_certified', 'repayment_tenure', 'emi_amount', 'actual_payment_amount', 'payment_frequency', 'rate_of_interest', 'credit_limit', 'cash_limit', 'member_name']);
+  'date_reported_and_certified', 'repayment_tenure', 'emi_amount', 'actual_payment_amount', 'payment_frequency', 'rate_of_interest', 'credit_limit', 'cash_limit', 'member_name',
+  'value_of_collateral', 'type_of_collateral']);
 
 /** The order these dates must come in. */
 const IN_ORDER = ['date_opened', 'date_of_last_payment', 'date_closed'] as const;
