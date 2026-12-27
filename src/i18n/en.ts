@@ -434,6 +434,11 @@ export const en = {
 
   // Dashboard, plan and guidance
   'strip.stepOf': 'Step {n} of 5',
+  'strip.allDone': 'All 5 steps done for now.',
+  'strip.allClosed': 'All 5 steps done.',
+  'strip.restUntil': 'Nothing more to do until {date}.',
+  'strip.restClaim': 'Your claim is sent. Wait for the reply.',
+  'strip.restClosed': 'Every case is closed.',
   'strip.help.reading': 'Check that I read it right',
   'strip.help.checking': 'See what I found',
   'strip.help.asking': 'Tap yes or no on each finding',
@@ -497,6 +502,8 @@ export const en = {
   'tracker.lateMoney': 'Owed to you so far',
   'tracker.noDate': 'None',
   'tracker.nextStep': 'Your next step',
+  'tracker.restTitle': 'You are done for now',
+  'tracker.doneTitle': 'All done',
   'tracker.nextWait': 'Nothing to do now. Wait for a reply until {date}.',
   'tracker.nextAsk': 'Time is up for {who}. Has it been fixed?',
   'tracker.nextDone': 'Every case is closed. Check the entries on your next report.',

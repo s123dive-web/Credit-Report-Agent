@@ -15,7 +15,7 @@ import { useApp } from './app';
 import { usePick } from './Home';
 import { PickPdf } from './pdfFile';
 import { DoneNote, SentNote } from './SentNote';
-import { ConfirmButton, CopyButton, copyText, Disclaimer, downloadFile, Icon, reportIsStale, Tile, Title, type IconName } from './parts';
+import { ConfirmButton, CopyButton, copyText, Disclaimer, downloadFile, Icon, Tile, Title, unsentFlags, type IconName } from './parts';
 
 const iso = (day: number) => formatDate(day).split('/').reverse().join('-');
 
@@ -23,7 +23,8 @@ type Status = 'wait' | 'late' | 'claimed' | 'fixed';
 const STATUS_ICON: Record<Status, IconName> = { wait: 'clock', late: 'rupee', claimed: 'mail', fixed: 'check' };
 const statusOf = (c: Case, clock: ClockState): Status => (c.fixedOn !== null ? 'fixed' : c.claimedOn !== null ? 'claimed' : clock.daysLate ? 'late' : 'wait');
 export function Tracker() {
-  const { t, lang, go, saved, session, analysis, update, deleteAll, today } = useApp();
+  const app = useApp();
+  const { t, lang, go, saved, update, deleteAll, today } = app;
   const pick = usePick();
   const [deleted, setDeleted] = useState(false);
   const [picked, setPicked] = useState<string | null>(null);
@@ -37,8 +38,7 @@ export function Tracker() {
   const cases = [...saved.cases].sort((a, b) =>
     Number(a.fixedOn !== null) - Number(b.fixedOn !== null)
     || bySeriousness({ error_type: a.errorType }, { error_type: b.errorType }));
-  const unsent = session && !reportIsStale(session.report, today(session.sample)) ? analysis!.flags.filter((f) => f.state === 'disputed'
-    && !saved.cases.some((c) => c.id === `${session.run}:${f.key}`)) : [];
+  const unsent = unsentFlags(app);
   const all = cases.map((c) => {
     const now = Math.max(today(c.sample), c.filed);
     return { c, today: now, clock: caseClock(c, now) };
@@ -116,7 +116,7 @@ export function Tracker() {
       {cases.length > 0 && (
         <section className="focus nextstep">
           <div className="says">
-            <h2>{t('tracker.nextStep')}</h2>
+            <h2>{t(step.kind === 'wait' || step.kind === 'claimed' ? 'tracker.restTitle' : step.kind === 'done' ? 'tracker.doneTitle' : 'tracker.nextStep')}</h2>
             {step.kind === 'ask' && (
               <>
                 <p>{t('tracker.nextAsk', { who: name(step.c) })}</p>

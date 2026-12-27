@@ -3,11 +3,12 @@ import { useState } from 'react';
 import { caseClock } from '../core/cases';
 import { isStale, reportAge } from '../core/clock';
 import { parseDate } from '../core/dates';
+import { nextStep } from '../core/nextstep';
 import { routeFor } from '../core/routes';
 import { longDate } from '../i18n';
 import type { StringKey } from '../i18n/en';
 import { useApp, type AppState } from './app';
-import { countEntries, Icon, reasonFor, whoFor } from './parts';
+import { countEntries, Icon, reasonFor, unsentFlags, whoFor } from './parts';
 
 const STEPS = ['reading', 'checking', 'asking', 'drafting', 'tracking'] as const;
 type Step = (typeof STEPS)[number];
@@ -20,6 +21,21 @@ function currentStep({ route, analysis }: AppState): Step {
     case 'tracker': return 'tracking';
     default: return 'drafting';
   }
+}
+
+/** On the tracker with nothing left to do for now: every step is done, and the line says until when. */
+function restLine(app: AppState): { title: StringKey; line: string } | null {
+  const { t, lang, route, saved, today } = app;
+  if (route.name !== 'tracker' || !saved.cases.length) return null;
+  const all = saved.cases.map((c) => {
+    const now = Math.max(today(c.sample), c.filed);
+    return { c, today: now, clock: caseClock(c, now) };
+  });
+  const step = nextStep(all, { letters: unsentFlags(app).length, claiming: [], skipped: [] });
+  if (step.kind === 'wait') return { title: 'strip.allDone', line: t('strip.restUntil', { date: longDate(lang, step.until) }) };
+  if (step.kind === 'claimed') return { title: 'strip.allDone', line: t('strip.restClaim') };
+  if (step.kind === 'done') return { title: 'strip.allClosed', line: t('strip.restClosed') };
+  return null;
 }
 
 function logFor(step: Step, app: AppState): string[] {
@@ -83,7 +99,8 @@ export function Strip() {
   const app = useApp();
   const { t } = app;
   const [open, setOpen] = useState<Step | null>(null);
-  const now = STEPS.indexOf(currentStep(app));
+  const rest = restLine(app);
+  const now = rest ? STEPS.length : STEPS.indexOf(currentStep(app));
   const lines = open ? logFor(open, app) : [];
   return (
     <nav className="agent" aria-label={t('strip.label')}>
@@ -102,7 +119,9 @@ export function Strip() {
           );
         })}
       </ol>
-      <p className="guide"><b>{t('strip.stepOf', { n: now + 1 })}</b> {t(`strip.help.${STEPS[now]!}`)}</p>
+      {rest
+        ? <p className="guide"><b>{t(rest.title)}</b> {rest.line}</p>
+        : <p className="guide"><b>{t('strip.stepOf', { n: now + 1 })}</b> {t(`strip.help.${STEPS[now]!}`)}</p>}
       <div id="agent-log" className="log" hidden={!open}>
         {open && (
           <>

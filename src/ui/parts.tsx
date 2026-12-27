@@ -7,7 +7,7 @@ import { isLate, lastTwelve } from '../core/stats';
 import type { Account, AccountField, Evidence, Flag, Report } from '../core/types';
 import { longDate, money, monthInitial, monthLabel, term, type Lang, type T } from '../i18n';
 import { glossaryEn, type TermKey } from '../i18n/glossary.en';
-import { useApp } from './app';
+import { useApp, type AppState } from './app';
 
 const PATHS = {
   check: 'M5 12.5l4.5 4.5L19 7.5',
@@ -237,6 +237,11 @@ export function reasonFor(t: T, lang: Lang, flag: Flag, account: Account | undef
 export function reportIsStale(report: Report, now: number): boolean {
   const day = parseDate(report.report_date);
   return day !== null && isStale(day, now);
+}
+/** Confirmed findings whose letter has not been marked as sent. A report too old to dispute has none. */
+export function unsentFlags({ session, analysis, saved, today }: Pick<AppState, 'session' | 'analysis' | 'saved' | 'today'>) {
+  if (!session || !analysis || reportIsStale(session.report, today(session.sample))) return [];
+  return analysis.flags.filter((f) => f.state === 'disputed' && !saved.cases.some((c) => c.id === `${session.run}:${f.key}`));
 }
 /** Who a flag is about: the lender, or the borrower's own details. */
 export const whoFor = (t: T, account: { member_name: string | null } | undefined): string =>

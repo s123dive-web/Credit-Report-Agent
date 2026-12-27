@@ -472,6 +472,17 @@ test('marking a letter as sent says so, says what is next, and can be undone', a
   // After the last one: the tracker, with one thing to do.
   await expect(note).toContainText('KONKAN');
   await expect(page.locator('.nextstep')).toContainText('Nothing to do now. Wait for a reply until 16 January 2027.');
+  // The page says the borrower's part is done: the panel's title, and every step ticked.
+  await expect(page.locator('.nextstep h2')).toHaveText('You are done for now');
+  await expect(page.locator('.agent li.done')).toHaveCount(5);
+  await expect(page.locator('.agent [aria-current]')).toHaveCount(0);
+  await expect(page.locator('.agent .guide')).toHaveText('All 5 steps done for now. Nothing more to do until 16 January 2027.');
+  // When time is up there is a step again.
+  await page.getByRole('button', { name: 'Day 31' }).click();
+  await expect(page.locator('.nextstep h2')).toHaveText('Your next step');
+  await expect(page.locator('.agent li.now')).toHaveCount(1);
+  await page.getByRole('button', { name: 'Day 0' }).click();
+  await expect(page.locator('.agent li.done')).toHaveCount(5);
   await expect(page.locator('.button.primary')).toHaveCount(1);
   const file = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Add the dates to my calendar' }).click();
