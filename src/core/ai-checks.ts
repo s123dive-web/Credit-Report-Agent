@@ -44,10 +44,29 @@ export function onlyKnownFacts(text: string, source: string): boolean {
 // Accusations, legal claims and proof the borrower never mentioned. Legal lines come from code only.
 const NEVER = /fraud|crim|theft|stolen|steal|scam|forg(e|ed|ery)\b|illegal|unlawful|negligen|malicious|lawyer|lawsuit|\bsue\b|court|police|\brbi\b|reserve bank|ombudsman|circular|compensat|penalt|damages|legal|regulat|guarantee|score|proof|evidence|receipt|certificate|enclos|attach|statement|instruction|https?:|www\.|[<>{}]/i;
 
+/**
+ * Fields the review does not look at. A healthy entry often seems odd on these: the start and end dates only say which
+ * months the payment marks cover, a payment can come after the reporting date, and instalments cannot be worked out from one entry.
+ */
+export const NOT_REVIEWED: ReadonlySet<string> = new Set<AccountField>(['payment_start_date', 'payment_end_date',
+  'date_reported_and_certified', 'repayment_tenure', 'emi_amount', 'actual_payment_amount', 'payment_frequency', 'rate_of_interest']);
+
+/** The order these dates must come in. */
+const IN_ORDER = ['date_opened', 'date_of_last_payment', 'date_closed'] as const;
+const sortable = (v: unknown) => /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(typeof v === 'string' ? v : '')?.slice(1).reverse().join('') ?? null;
+/** A remark about dates is kept only when two of the dates it names really are out of order. */
+function datesClash(fields: string[], account: Record<string, unknown>): boolean {
+  const days = IN_ORDER.filter((f) => fields.includes(f)).map((f) => sortable(account[f])).filter((d) => d !== null);
+  return days.some((d, i) => i > 0 && d < days[i - 1]!);
+}
+
 export function cleanItems(items: ReviewItem[], account: Record<string, unknown>, source: string): ReviewItem[] {
   return items.filter((i) => {
-    const fields = i.fields.filter((f) => f in account);
+    const fields = i.fields.filter((f) => f in account && !NOT_REVIEWED.has(f));
     return fields.length > 0 && fields.length === i.fields.length && i.reason.trim().length >= 8
+      // Payment marks have no field a remark could point to, and a field's own name is not plain language.
+      && !/histor|[a-z]_[a-z]/i.test(i.reason)
+      && (!(i.topic === 'dates' || fields.every((f) => f.startsWith('date_'))) || datesClash(fields, account))
       && !NEVER.test(i.reason) && onlyKnownFacts(i.reason, source);
   }).slice(0, 3);
 }
@@ -56,6 +75,30 @@ export function wordingIsSafe(w: LetterWording, source: string): boolean {
   const text = `${w.what}\n${w.ask}`;
   return w.what.trim().length >= 20 && w.ask.trim().length >= 20 && /^please\b/i.test(w.ask.trim())
     && !NEVER.test(text) && onlyKnownFacts(text, source);
+}
+
+const PAID = /\brepaid\b|\bpaid\b[^.]*\b(full|off)\b/i;
+const CLOSED = /\bclos/i;
+const LATE = /\blate\b|overdue|past due/i;
+/** What the first paragraph must say for each mistake. */
+const MUST_SAY: Partial<Record<ErrorType, RegExp[]>> = {
+  balance_after_closure: [CLOSED, /balance|amount|outstanding|owe|payable/i],
+  late_mark_after_closure: [CLOSED, LATE],
+  closing_date_before_opening_date: [CLOSED, /\bopen/i],
+  duplicate_entry: [/twice|duplicate|\btwo\b|second|same/i],
+  closed_still_open: [CLOSED],
+  late_update_after_repayment: [PAID],
+  wrong_overdue_mark: [/on time|\bnot\b[^.]*\blate\b|never[^.]*\blate\b/i, LATE],
+  wrong_status: [PAID],
+  not_your_loan: [/\bnot\b|never/i],
+};
+/** True when the letter argues the mistake the borrower confirmed, and not something else or the opposite. */
+export function wordingFits(error: ErrorType, w: LetterWording): boolean {
+  if (!(MUST_SAY[error] ?? []).every((re) => re.test(w.what))) return false;
+  if (error !== 'wrong_status') return true;
+  // It may ask for "Settled" to be removed, never for the loan to be shown as settled.
+  const ask = w.ask.replace(/\b(remov\w*|delet\w*|instead of|rather than)\b[^.]*?\b(settled|written[- ]off)\b/gi, '');
+  return !/settled|written[- ]off/i.test(ask);
 }
 
 /** These letters are always built from the template: their facts are personal details, which never go to the AI. */

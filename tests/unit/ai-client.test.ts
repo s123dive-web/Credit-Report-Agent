@@ -54,7 +54,7 @@ describe('letters worded by the AI', () => {
     }
   });
   it('falls back to the template when the reply uses a stand-in it was never given', async () => {
-    const made = { what: 'This account [ACCOUNT_77] is not correct in my report.', ask: 'Please correct this entry soon.' };
+    const made = { what: 'This closed account [ACCOUNT_77] still shows a balance in my report.', ask: 'Please correct this entry soon.' };
     serve(async () => made);
     await expect(wordLetter(disputed(1)[0]!, who, never)).rejects.toThrow('failed');
     // The browser checks again, in case the backend let it through.

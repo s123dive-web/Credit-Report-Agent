@@ -23,9 +23,9 @@ A borrower in India uploads a CIBIL report PDF. The app reads it, checks every e
 
 - React + Vite + TypeScript, mobile first (360 px). Three builds from one codebase (owner's decision, 26 December 2026):
   - Live now: GitHub Pages, free, no login, no AI (`npm run build:pages`, mode `pages`, `src/ai/switch.ts`). Nothing from the report leaves the browser, and the privacy lines say so.
-  - Ready, waiting for the owner's Cloudflare account: the same app with the AI on Cloudflare Workers' Free plan, chosen on 26 December 2026 when the owner asked for a free service (`npm run build:cloudflare`, `wrangler.jsonc`, `cloudflare/`). Cloudflare's own models, so no key and no card; when the day's free allowance is used up the app goes on with rules and standard letters.
+  - Live since 27 December 2026 at https://credit-report-agent.s123-dive.workers.dev: the same app with the AI on Cloudflare Workers' Free plan, chosen on 26 December 2026 when the owner asked for a free service (`npm run build:cloudflare`, `wrangler.jsonc`, `cloudflare/`). Cloudflare's own models, so no key and no card; when the day's free allowance is used up the app goes on with rules and standard letters.
   - Later, with a paid AI key: the same app served by a small Node server (`server/`) on Firebase App Hosting. Keep it working and tested; turning it on should need settings, not code.
-- Deployment is from GitHub only: `verify.yml` publishes each push to `main` after the tests pass. Do not deploy from a command line.
+- Deployment is from GitHub only: `verify.yml` publishes each push to `main` to GitHub Pages after the tests pass, and Cloudflare builds `main` by itself. Do not deploy from a command line.
 - All rule checks run in the browser on real values (`src/core/`). No AI in checks, routes, dates, money, questions or the glossary.
 - AI is called only from the backend, with masked text, one account per call, never the personal, contact or employment sections. It may fill unread fields, raise `ask` items and word letters. It can never mark an entry wrong or remove a flag.
 - `null` means the report shows a dash. A field the reader could not read is listed in `account.unread`; a check that needs it is skipped and reported, never guessed.
@@ -183,6 +183,6 @@ Status `done` means the named tests passed in `npm run verify`. The GitHub Pages
 
 Screen sizes are proved by `tests/browser/devices.spec.ts` (12 sizes, Chromium only). Safari and real devices are not verified.
 
-The live AI path is not verified, on Cloudflare or with a paid key: only the owner can run it.
+The live AI path on Cloudflare was run on 27 December 2026 with the five sample PDFs; the real replies that were wrong are now tests in `api.test.ts`. A real borrower's report and the paid-key path are not verified.
 
 M18 to M20 are version 2.

@@ -76,11 +76,11 @@ This runs the whole app with the AI on Cloudflare's **Workers Free** plan: the s
 
 1. Create an account at [dash.cloudflare.com](https://dash.cloudflare.com/sign-up).
 2. Open **Workers & Pages**, choose **Create application**, then import a GitHub repository. Allow Cloudflare on this repository only, and pick it.
-3. Keep the name `credit-report-agent`: it must match `wrangler.jsonc`, or the build fails. The live branch is `main`. Leave the build command empty and the deploy command as `npx wrangler deploy`, which also builds the site.
+3. Keep the name `credit-report-agent`: it must match `wrangler.jsonc`, or the build fails. The live branch is `main`. Leave the build command empty and the deploy command as `npx wrangler deploy`, which also builds the site. Turn **Enable Preview builds** off.
 4. Deploy. The address ends in `.workers.dev`. From then on, Cloudflare puts every change to `main` online by itself. The free plan has [3,000 build minutes a month](https://developers.cloudflare.com/workers/ci-cd/builds/limits-and-pricing/).
 5. Open the address, upload `sample-data/sample-credit-report-1-*.pdf`, and open a letter. If it does not say "standard wording", the AI wrote it.
 
-The names of the buttons may differ a little: these steps come from Cloudflare's documentation and have not been run on a real account.
+The owner ran these steps on 27 December 2026. The site is at https://credit-report-agent.s123-dive.workers.dev, and the five sample PDFs went through the real AI there (`tests/live/`, with that address as the base URL).
 
 What to know:
 
